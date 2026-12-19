@@ -1,0 +1,640 @@
+:root {
+  --bg-app: #1e1e1e;
+  --bg-sidebar: #252526;
+  --bg-header: #323233;
+  --bg-panel-bar: #2d2d2d;
+  --bg-input: #3c3c3c;
+  --bg-hover: #2a2d2e;
+  --bg-active: #37373d;
+  --border-subtle: #2b2b2b;
+  --border-strong: #3c3c3c;
+  --accent-blue: #007acc;
+  --accent-blue-hover: #1f8ad2;
+  --text-primary: #d4d4d4;
+  --text-secondary: #cccccc;
+  --text-muted: #858585;
+  --logic-high: #4caf50;
+  --logic-low: #6e7681;
+  --logic-err: #f44747;
+  --logic-warn: #cca700;
+  --logic-z: #c586c0;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  user-select: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #1e1e1e;
+}
+::-webkit-scrollbar-thumb {
+  background: #424242;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4f4f4f;
+}
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-app);
+}
+
+/* Minimal VS Code Title / Toolbar */
+.topbar {
+  height: 40px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 8px;
+  z-index: 30;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: #4a4a4c;
+  color: #ffffff;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-blue-hover);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.btn-ghost.active-toggle {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: #555555;
+}
+
+.btn-xs {
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #2b2b2b;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+}
+
+.pill-ok {
+  color: #89d185;
+  border-color: rgba(137, 209, 133, 0.3);
+  background: rgba(76, 175, 80, 0.12);
+}
+
+.pill-err {
+  color: #f48771;
+  border-color: rgba(244, 71, 71, 0.35);
+  background: rgba(244, 71, 71, 0.14);
+}
+
+.pill-warn {
+  color: #cca700;
+  border-color: rgba(204, 167, 0, 0.35);
+  background: rgba(204, 167, 0, 0.12);
+}
+
+/* Dropdown Menu */
+.dropdown-menu {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  min-width: 190px;
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  padding: 4px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #cccccc;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dropdown-item:hover {
+  background: #094771;
+  color: #ffffff;
+}
+
+.dropdown-sep {
+  height: 1px;
+  background: #3c3c3c;
+  margin: 3px 4px;
+}
+
+/* Main Resizable 3-Column Workbench */
+.workbench-flex {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sidebar-pane.animated {
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+.middle-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 240px;
+  background: var(--bg-app);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.right-pane {
+  flex: 1;
+  min-width: 260px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  overflow: hidden;
+  position: relative;
+}
+
+/* Drag Splitters */
+.splitter-v {
+  width: 5px;
+  cursor: col-resize;
+  background: var(--border-subtle);
+  flex-shrink: 0;
+  transition: background 0.12s ease;
+  z-index: 15;
+}
+
+.splitter-v:hover,
+.splitter-v.dragging {
+  background: var(--accent-blue);
+}
+
+.splitter-h {
+  height: 5px;
+  cursor: row-resize;
+  background: var(--border-subtle);
+  flex-shrink: 0;
+  transition: background 0.12s ease;
+  z-index: 15;
+}
+
+.splitter-h:hover,
+.splitter-h.dragging {
+  background: var(--accent-blue);
+}
+
+.pane-header {
+  height: 32px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background: var(--bg-panel-bar);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  user-select: text;
+}
+
+/* Sidebar Examples */
+.example-cat {
+  padding: 8px 10px 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.example-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.example-item:hover {
+  background: var(--bg-hover);
+  color: #ffffff;
+}
+
+.example-item.active {
+  background: var(--bg-active);
+  border-left-color: var(--accent-blue);
+  color: #ffffff;
+}
+
+.example-title {
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.example-desc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+/* Editor & Console */
+.editor-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  user-select: text;
+}
+
+.editor-wrap .cm-editor {
+  height: 100%;
+  font-size: 13.5px;
+  font-family: var(--font-mono);
+}
+
+.console-drawer {
+  display: flex;
+  flex-direction: column;
+  background: #181818;
+  border-top: 1px solid var(--border-subtle);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.console-drawer.animated {
+  transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.diag-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #262626;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.diag-item:hover {
+  background: #232325;
+}
+
+.diag-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #9cdcfe;
+  line-height: 1.35;
+}
+
+/* Roll-out Drawer overlay on Right Pane for Waveform / Truth Table / Guide */
+.rollout-drawer {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  bottom: 0;
+  width: min(520px, 92%);
+  background: #252526;
+  border-left: 1px solid #454545;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.rollout-drawer.open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* Compact Inline I/O Controls above Gate Schematic */
+.hardware-bar {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #232324;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.io-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #2d2d30;
+  border: 1px solid #3e3e42;
+  font-size: 11px;
+  color: #cccccc;
+}
+
+.switch-btn {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid #555555;
+  background: #1e1e1e;
+  color: #cccccc;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.switch-btn.high {
+  background: rgba(76, 175, 80, 0.22);
+  border-color: #4caf50;
+  color: #89d185;
+}
+
+.led-pill {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid #3c3c3c;
+  background: #1b1b1c;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.led-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #555555;
+}
+
+.led-dot.high {
+  background: #4caf50;
+  box-shadow: 0 0 6px rgba(76, 175, 80, 0.7);
+}
+
+.led-dot.x {
+  background: #f44747;
+}
+
+.led-dot.u {
+  background: #cca700;
+}
+
+.led-dot.z {
+  background: #c586c0;
+}
+
+/* Truth table */
+.tt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.tt-table th {
+  position: sticky;
+  top: 0;
+  background: #2d2d30;
+  color: #cccccc;
+  padding: 7px 10px;
+  text-align: center;
+  border-bottom: 1px solid #3c3c3c;
+  font-weight: 600;
+}
+
+.tt-table td {
+  padding: 5px 10px;
+  text-align: center;
+  border-bottom: 1px solid #2b2b2b;
+}
+
+.tt-table tr {
+  cursor: pointer;
+}
+
+.tt-table tr:hover td {
+  background: #2a2d2e;
+}
+
+.tt-table tr.active-row td {
+  background: #094771;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.select-compact {
+  background: #3c3c3c;
+  color: #cccccc;
+  border: 1px solid #4c4c4c;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.code-card {
+  background: #1e1e1e;
+  border: 1px solid #333333;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #d4d4d4;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.status-bar {
+  height: 22px;
+  min-height: 22px;
+  background: #007acc;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+/* Subtle signal-flow animation along active high wires (motion only, preserves existing palette) */
+@keyframes wireFlow {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wire-flow-pulse {
+  stroke-dasharray: 5 15;
+  opacity: 0.72;
+  animation: wireFlow 1.15s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-flow-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}

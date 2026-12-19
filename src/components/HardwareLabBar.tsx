@@ -1,0 +1,250 @@
+import React from 'react';
+import { Pause, Play, RotateCcw, Zap } from 'lucide-react';
+import { bitsToInteger } from '../compiler/libraries';
+import { ElaboratedDesign } from '../compiler/elaborator';
+import { VhdlSimulator } from '../compiler/simulator';
+
+interface HardwareLabBarProps {
+  design: ElaboratedDesign;
+  simulator: VhdlSimulator | null;
+  simTick: number;
+  autoClockPort: string | null;
+  onToggleAutoClock: (portName: string) => void;
+  onSetInput: (portName: string, value: string) => void;
+  onPulseClock: (portName: string) => void;
+  onResetSim: () => void;
+  onRunTestbench: (ns: number) => void;
+}
+
+export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
+  design,
+  simulator,
+  simTick,
+  autoClockPort,
+  onToggleAutoClock,
+  onSetInput,
+  onPulseClock,
+  onResetSim,
+  onRunTestbench,
+}) => {
+  void simTick;
+  if (!design.topEntity) return null;
+
+  const isClockPort = (name: string) =>
+    /(^|_)(clk|clock)($|_|[0-9])/i.test(name) && !/(en|enable|rst|reset)/i.test(name);
+  if (design.isTestbench) {
+    const passes = (simulator?.assertionCount ?? 0) - (simulator?.assertionFailures ?? 0);
+    return (
+      <div className="hardware-bar" style={{ justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: '#cccccc' }}>
+            Testbench ({design.topEntity})
+          </span>
+          <button className="btn btn-primary btn-xs" disabled={!simulator} onClick={() => onRunTestbench(100)}>
+            <Play size={11} /> Run 100 ns
+          </button>
+          <button className="btn btn-xs" disabled={!simulator} onClick={() => onRunTestbench(500)}>
+            <Play size={11} /> Run 500 ns
+          </button>
+          <button className="btn btn-xs" disabled={!simulator} onClick={onResetSim}>
+            <RotateCcw size={11} /> Reset
+          </button>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {simulator && simulator.assertionCount > 0 && (
+            <span className={`pill ${simulator.assertionFailures === 0 ? 'pill-ok' : 'pill-err'}`}>
+              {passes}/{simulator.assertionCount} Passed
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const inPorts = design.ports.filter((p) => p.mode === 'in');
+  const outPorts = design.ports.filter((p) => p.mode === 'out' || p.mode === 'buffer' || p.mode === 'inout');
+
+  return (
+    <div className="hardware-bar">
+      {inPorts.map((port) => {
+        const val = simulator ? simulator.getSignalString(port.name) : '0';
+        const isClock = isClockPort(port.name);
+        const isPortAuto = autoClockPort?.toLowerCase() === port.name.toLowerCase();
+
+        if (port.type.scalarKind === 'boolean') {
+          const isTrue = val.toLowerCase() === 'true';
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <button
+                className={`switch-btn ${isTrue ? 'high' : ''}`}
+                disabled={!simulator}
+                onClick={() => onSetInput(port.name, isTrue ? 'false' : 'true')}
+                title={`Toggle boolean input ${port.name}`}
+              >
+                {isTrue ? 'true' : 'false'}
+              </button>
+            </div>
+          );
+        }
+
+        if (port.type.scalarKind === 'enum' && port.type.enumLiterals) {
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <select
+                className="select-compact"
+                disabled={!simulator}
+                value={val}
+                onChange={(e) => onSetInput(port.name, e.target.value)}
+              >
+                {port.type.enumLiterals.map((lit) => (
+                  <option key={lit} value={lit}>{lit}</option>
+                ))}
+              </select>
+            </div>
+          );
+        }
+
+        if (!port.isVector && port.type.scalarKind !== 'integer' && port.type.scalarKind !== 'real') {
+          const isHigh = val === '1' || val === 'H';
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <button
+                className={`switch-btn ${isHigh ? 'high' : ''}`}
+                disabled={!simulator}
+                onClick={() => onSetInput(port.name, isHigh ? '0' : '1')}
+                title={`Toggle input ${port.name}`}
+              >
+                {val}
+              </button>
+              {isClock && (
+                <>
+                  <button
+                    className="btn btn-xs"
+                    disabled={!simulator}
+                    onClick={() => onPulseClock(port.name)}
+                    title="Send 1 rising clock pulse"
+                  >
+                    <Zap size={10} /> Pulse
+                  </button>
+                  <button
+                    className={`btn btn-xs ${isPortAuto ? 'btn-primary' : ''}`}
+                    disabled={!simulator}
+                    onClick={() => onToggleAutoClock(port.name)}
+                    title="Toggle auto-clock"
+                  >
+                    {isPortAuto ? <Pause size={10} /> : <Play size={10} />}
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        }
+
+        if (port.type.scalarKind === 'integer') {
+          const num = parseInt(val, 10) || 0;
+          const lo = port.type.rangeLow ?? -2147483648;
+          const hi = port.type.rangeHigh ?? 2147483647;
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <button
+                className="btn btn-xs"
+                disabled={!simulator || num <= lo}
+                onClick={() => onSetInput(port.name, String(Math.max(lo, num - 1)))}
+              >
+                -
+              </button>
+              <span className="mono">{num}</span>
+              <button
+                className="btn btn-xs"
+                disabled={!simulator || num >= hi}
+                onClick={() => onSetInput(port.name, String(Math.min(hi, num + 1)))}
+              >
+                +
+              </button>
+            </div>
+          );
+        }
+
+        if (port.type.scalarKind === 'real') {
+          const num = Number(val) || 0;
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num - 0.5))}>-</button>
+              <span className="mono">{num}</span>
+              <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num + 0.5))}>+</button>
+            </div>
+          );
+        }
+
+        const bits = val.padStart(port.width, '0').slice(-port.width).split('');
+        return (
+          <div key={port.name} className="io-chip">
+            <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+            {bits.map((b, idx) => {
+              const toggleBit = () => {
+                const next = [...bits];
+                next[idx] = b === '1' ? '0' : '1';
+                onSetInput(port.name, next.join(''));
+              };
+              return (
+                <button
+                  key={idx}
+                  disabled={!simulator}
+                  className={`switch-btn ${b === '1' ? 'high' : ''}`}
+                  style={{ minWidth: 20, height: 20, padding: '0 4px', fontSize: 10.5 }}
+                  onClick={toggleBit}
+                >
+                  {b}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+
+      {outPorts.map((port) => {
+        const val = simulator ? simulator.getSignalString(port.name) : 'U';
+        const up = val.toUpperCase();
+        const hasErr = up.includes('X') || up.includes('W');
+        const hasU = up.includes('U');
+        const isZ = up.length > 0 && [...up].every((c) => c === 'Z');
+        const isHigh =
+          !hasErr &&
+          !hasU &&
+          !isZ &&
+          (up === '1' || up === 'H' || up === 'TRUE' || (val.length > 1 && up.includes('1')));
+        const dotCls = hasErr ? 'x' : hasU ? 'u' : isZ ? 'z' : isHigh ? 'high' : '';
+        const isSignedVec = port.type.vectorKind === 'signed';
+        const decVal =
+          port.isVector && /^[01]+$/.test(val)
+            ? ` (${bitsToInteger(val.split('') as import('../compiler/types').StdLogic[], isSignedVec)})`
+            : '';
+        return (
+          <div key={port.name} className="led-pill">
+            <span className={`led-dot ${dotCls}`} />
+            <span style={{ color: '#9d9d9d' }}>{port.name}=</span>
+            <span style={{ color: hasErr ? '#f48771' : hasU ? '#dcdcaa' : isZ ? '#c586c0' : isHigh ? '#89d185' : '#cccccc' }}>
+              {val}
+              {decVal}
+            </span>
+          </div>
+        );
+      })}
+
+      <button
+        className="btn btn-xs"
+        style={{ marginLeft: 'auto' }}
+        disabled={!simulator}
+        onClick={onResetSim}
+        title="Reset simulation state"
+      >
+        <RotateCcw size={11} /> Reset
+      </button>
+    </div>
+  );
+};

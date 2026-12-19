@@ -1,0 +1,9 @@
+{
+  "name": "VHDL Studio",
+  "short_name": "VHDL Studio",
+  "description": "Offline-first VHDL compiler, IEEE simulator, schematic viewer, and beginner guide",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b111b"
+}
