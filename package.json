@@ -12,6 +12,7 @@
     "start": "node server.mjs",
     "desktop": "npm run build && electron .",
     "pack:win": "npm run build && node scripts/generate-icon.mjs && electron-builder --win dir",
+    "pack:exe": "npm run build && node scripts/generate-icon.mjs && electron-builder --win nsis portable",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -33,6 +34,17 @@
         "dir"
       ],
       "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VHDL Studio",
+      "artifactName": "VHDL-Studio-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "VHDL-Studio-${version}-Portable.exe"
     }
   },
   "dependencies": {
