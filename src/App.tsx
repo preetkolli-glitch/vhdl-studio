@@ -12,6 +12,7 @@ import {
   FolderOpen,
   PanelLeft,
   Play,
+  Plus,
   Share2,
   Table2,
   Wifi,
@@ -29,14 +30,21 @@ import { TruthTableView } from './components/TruthTableView';
 import { WaveformView } from './components/WaveformView';
 import { VHDL_EXAMPLES } from './examples/presets';
 
-type DrawerTool = 'waveform' | 'truth' | 'guide' | null;
+type BottomTool = 'waveform' | 'truth' | null;
+
+interface SaveVhdResult {
+  ok: boolean;
+  filePath?: string;
+  canceled?: boolean;
+  error?: string;
+}
 
 declare global {
   interface Window {
     vhdlDesktop?: {
       isDesktop: boolean;
       openVhd: () => Promise<{ filePath: string; name: string; content: string } | null>;
-      saveVhd: (payload: { defaultName: string; content: string }) => Promise<string | null>;
+      saveVhd: (payload: { defaultName: string; content: string }) => Promise<SaveVhdResult | string | null>;
       onMenuOpen: (cb: () => void) => () => void;
       onMenuSave: (cb: () => void) => () => void;
       onMenuCompile: (cb: () => void) => () => void;
@@ -45,7 +53,36 @@ declare global {
   }
 }
 
-const STORAGE_KEY = 'vhdl_studio_autosave_v1';
+interface PersistedTab {
+  id: string;
+  code: string;
+  savedCode: string;
+  label: string;
+  activeExampleId: string;
+  selectedEntity?: string;
+}
+
+interface PersistedWorkspace {
+  activeTabId: string;
+  tabs: PersistedTab[];
+}
+
+interface TabSession extends PersistedTab {
+  compileResult: CompileResult;
+  explicitCompiled: boolean;
+}
+
+interface SimEntry {
+  sim: VhdlSimulator | null;
+  error: string | null;
+}
+
+const LEGACY_STORAGE_KEY = 'vhdl_studio_autosave_v1';
+const TABS_STORAGE_KEY = 'vhdl_studio_tabs_v1';
+const DEFAULT_LEFT_W = 225;
+const DEFAULT_MID_W = 530;
+const DEFAULT_CONSOLE_H = 170;
+const DEFAULT_BOTTOM_H = 260;
 
 const BLANK_CIRCUIT = `library ieee;
 use ieee.std_logic_1164.all;
@@ -64,54 +101,183 @@ begin
 end architecture rtl;
 `;
 
-function getInitialCode(): { exampleId: string; code: string } {
+let tabCounter = 1;
+function createTabId(): string {
+  return `tab_${Date.now()}_${tabCounter++}`;
+}
+
+function buildTabSession(opts: {
+  id?: string;
+  code: string;
+  savedCode?: string;
+  label?: string;
+  activeExampleId: string;
+  selectedEntity?: string;
+  explicitCompiled?: boolean;
+}): TabSession {
+  const compileResult = compileVhdl(opts.code, opts.selectedEntity, true, {
+    skipSchematic: true,
+  });
+  return {
+    id: opts.id ?? createTabId(),
+    code: opts.code,
+    savedCode: opts.savedCode ?? opts.code,
+    label: opts.label ?? '',
+    activeExampleId: opts.activeExampleId,
+    selectedEntity: opts.selectedEntity,
+    compileResult,
+    explicitCompiled: opts.explicitCompiled ?? true,
+  };
+}
+
+function getTabDisplayName(tab: TabSession): string {
+  if (tab.label) return tab.label;
+  if (tab.compileResult.design.topEntity) return `${tab.compileResult.design.topEntity}.vhd`;
+  return 'design.vhd';
+}
+
+function getInitialWorkspace(): { tabs: TabSession[]; activeTabId: string; hasSharedTab: boolean } {
+  let baseTabs: PersistedTab[] = [];
+  let activeTabId = '';
+
+  try {
+    const rawTabs = localStorage.getItem(TABS_STORAGE_KEY);
+    if (rawTabs) {
+      const parsed = JSON.parse(rawTabs) as Partial<PersistedWorkspace>;
+      if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
+        baseTabs = parsed.tabs
+          .filter((t): t is PersistedTab => typeof t?.code === 'string' && typeof t?.id === 'string')
+          .map((t) => ({
+            id: t.id,
+            code: t.code,
+            savedCode: typeof t.savedCode === 'string' ? t.savedCode : t.code,
+            label: typeof t.label === 'string' ? t.label : '',
+            activeExampleId: typeof t.activeExampleId === 'string' ? t.activeExampleId : 'custom',
+            selectedEntity: typeof t.selectedEntity === 'string' ? t.selectedEntity : undefined,
+          }));
+        activeTabId = typeof parsed.activeTabId === 'string' ? parsed.activeTabId : '';
+      }
+    }
+
+    if (baseTabs.length === 0) {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy && legacy.trim().length > 0) {
+        const match = VHDL_EXAMPLES.find((e) => e.code === legacy);
+        const id = createTabId();
+        baseTabs = [
+          {
+            id,
+            code: legacy,
+            savedCode: legacy,
+            label: '',
+            activeExampleId: match ? match.id : 'custom',
+          },
+        ];
+        activeTabId = id;
+      }
+    }
+  } catch {
+    // ignore storage decode errors
+  }
+
+  if (baseTabs.length === 0) {
+    const id = createTabId();
+    baseTabs = [
+      {
+        id,
+        code: VHDL_EXAMPLES[0].code,
+        savedCode: VHDL_EXAMPLES[0].code,
+        label: '',
+        activeExampleId: VHDL_EXAMPLES[0].id,
+      },
+    ];
+    activeTabId = id;
+  }
+
+  const sessions = baseTabs.map((t) =>
+    buildTabSession({
+      id: t.id,
+      code: t.code,
+      savedCode: t.savedCode,
+      label: t.label,
+      activeExampleId: t.activeExampleId,
+      selectedEntity: t.selectedEntity,
+      explicitCompiled: true,
+    })
+  );
+
+  // Open #code= share links in a dedicated new tab so autosaved work is never overwritten
+  let hasSharedTab = false;
   try {
     if (window.location.hash.startsWith('#code=')) {
       const encoded = window.location.hash.slice(6);
       const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
       const decoded = new TextDecoder().decode(bytes);
       if (decoded.trim().length > 0) {
-        return { exampleId: 'custom', code: decoded };
+        const shared = buildTabSession({
+          code: decoded,
+          savedCode: decoded,
+          label: 'shared.vhd',
+          activeExampleId: 'custom',
+          explicitCompiled: true,
+        });
+        sessions.push(shared);
+        activeTabId = shared.id;
+        hasSharedTab = true;
       }
     }
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved.trim().length > 0) {
-      const match = VHDL_EXAMPLES.find((e) => e.code === saved);
-      return { exampleId: match ? match.id : 'custom', code: saved };
-    }
   } catch {
-    // ignore storage/hash decode errors
+    // ignore malformed hash
   }
-  return { exampleId: VHDL_EXAMPLES[0].id, code: VHDL_EXAMPLES[0].code };
+
+  if (!sessions.some((s) => s.id === activeTabId)) {
+    activeTabId = sessions[0].id;
+  }
+
+  return { tabs: sessions, activeTabId, hasSharedTab };
+}
+
+function initSimEntry(res: CompileResult): SimEntry {
+  if (!res.success) return { sim: null, error: null };
+  try {
+    const sim = createSimulator(res);
+    if (res.design.isTestbench) {
+      sim.runUntil(200_000_000n);
+    }
+    return { sim, error: null };
+  } catch (err) {
+    return {
+      sim: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 export function App() {
-  const initial = useMemo(() => getInitialCode(), []);
-  const [code, setCode] = useState<string>(initial.code);
-  const [activeExampleId, setActiveExampleId] = useState<string>(initial.exampleId);
-  const [selectedEntity, setSelectedEntity] = useState<string | undefined>(undefined);
+  const initial = useMemo(() => getInitialWorkspace(), []);
+  const [tabs, setTabs] = useState<TabSession[]>(initial.tabs);
+  const [activeTabId, setActiveTabId] = useState<string>(initial.activeTabId);
   const [gateLevel, setGateLevel] = useState<boolean>(true);
-  const [activeDrawer, setActiveDrawer] = useState<DrawerTool>(null);
+  const [activeBottomTool, setActiveBottomTool] = useState<BottomTool>(null);
+  const [bottomPanelHeight, setBottomPanelHeight] = useState<number>(DEFAULT_BOTTOM_H);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
   const [fileMenuOpen, setFileMenuOpen] = useState<boolean>(false);
 
   // Roll-in / roll-out collapsible panels + resizable sizes
   const [examplesOpen, setExamplesOpen] = useState<boolean>(true);
-  const [leftWidth, setLeftWidth] = useState<number>(225);
-  const [middleWidth, setMiddleWidth] = useState<number>(530);
+  const [leftWidth, setLeftWidth] = useState<number>(DEFAULT_LEFT_W);
+  const [middleWidth, setMiddleWidth] = useState<number>(DEFAULT_MID_W);
   const [consoleOpen, setConsoleOpen] = useState<boolean>(true);
-  const [consoleHeight, setConsoleHeight] = useState<number>(170);
+  const [consoleHeight, setConsoleHeight] = useState<number>(DEFAULT_CONSOLE_H);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [swUpdateAvailable, setSwUpdateAvailable] = useState<boolean>(false);
 
-  const [compileResult, setCompileResult] = useState<CompileResult>(() =>
-    compileVhdl(initial.code, undefined, true)
-  );
-  const [explicitCompiled, setExplicitCompiled] = useState<boolean>(true);
-  const simRef = useRef<VhdlSimulator | null>(null);
+  const simsRef = useRef<Map<string, SimEntry>>(new Map());
   const [simTick, setSimTick] = useState<number>(0);
   const [autoClockPort, setAutoClockPort] = useState<string | null>(null);
 
@@ -119,14 +285,31 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workbenchRef = useRef<HTMLDivElement | null>(null);
   const middleRef = useRef<HTMLElement | null>(null);
+  const rightPaneRef = useRef<HTMLElement | null>(null);
   const fileMenuRef = useRef<HTMLDivElement | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
-  const lastCompiledRef = useRef<{ code: string; entity?: string }>({
-    code: initial.code,
-    entity: undefined,
-  });
+  const lastCompiledRef = useRef<Map<string, { code: string; entity?: string }>>(new Map());
+
+  const activeTab = useMemo(
+    () => tabs.find((t) => t.id === activeTabId) ?? tabs[0],
+    [tabs, activeTabId]
+  );
+
+  // Initialize simulator instances for initially restored tabs
+  useEffect(() => {
+    for (const tab of initial.tabs) {
+      simsRef.current.set(tab.id, initSimEntry(tab.compileResult));
+      lastCompiledRef.current.set(tab.id, { code: tab.code, entity: tab.selectedEntity });
+    }
+    setSimTick((t) => t + 1);
+    // Clean #code= hash after importing into its own tab so refreshes keep user state cleanly
+    if (initial.hasSharedTab && window.history?.replaceState) {
+      window.history.replaceState(null, '', window.location.href.split('#')[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -134,7 +317,7 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => {
       toastTimerRef.current = null;
       setToast(null);
-    }, 2200);
+    }, 2400);
   }, []);
 
   useEffect(() => {
@@ -145,27 +328,65 @@ export function App() {
     };
   }, []);
 
-  // Clamp panel widths on window resize so the right schematic pane never clips off-screen
+  // Persist open tabs & active tab cleanly to localStorage
   useEffect(() => {
-    const onResize = () => {
+    try {
+      const payload: PersistedWorkspace = {
+        activeTabId: activeTab.id,
+        tabs: tabs.map((t) => ({
+          id: t.id,
+          code: t.code,
+          savedCode: t.savedCode,
+          label: t.label,
+          activeExampleId: t.activeExampleId,
+          selectedEntity: t.selectedEntity,
+        })),
+      };
+      localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(LEGACY_STORAGE_KEY, activeTab.code);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [tabs, activeTab]);
+
+  // Clamp panel widths/heights on container resize (handles DevTools docking too)
+  useEffect(() => {
+    const clampSizes = () => {
       const totalW = workbenchRef.current?.clientWidth ?? window.innerWidth;
       const effLeft = examplesOpen ? Math.min(leftWidth, Math.max(150, totalW - 560)) : 0;
       const maxMid = Math.max(260, totalW - effLeft - 280);
       if (examplesOpen && effLeft !== leftWidth) setLeftWidth(effLeft);
       if (middleWidth > maxMid) setMiddleWidth(maxMid);
+      const rightH = rightPaneRef.current?.clientHeight;
+      if (rightH && rightH > 320) {
+        const maxBottom = Math.max(120, rightH - 220);
+        if (bottomPanelHeight > maxBottom) setBottomPanelHeight(maxBottom);
+      }
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [examplesOpen, leftWidth, middleWidth]);
+    window.addEventListener('resize', clampSizes);
+    const el = workbenchRef.current;
+    let ro: ResizeObserver | undefined;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(clampSizes);
+      ro.observe(el);
+    }
+    return () => {
+      window.removeEventListener('resize', clampSizes);
+      ro?.disconnect();
+    };
+  }, [examplesOpen, leftWidth, middleWidth, bottomPanelHeight]);
 
   useEffect(() => {
     const onUp = () => setIsOnline(true);
     const onDown = () => setIsOnline(false);
+    const onSwUpdate = () => setSwUpdateAvailable(true);
     window.addEventListener('online', onUp);
     window.addEventListener('offline', onDown);
+    window.addEventListener('vhdl-sw-update', onSwUpdate);
     return () => {
       window.removeEventListener('online', onUp);
       window.removeEventListener('offline', onDown);
+      window.removeEventListener('vhdl-sw-update', onSwUpdate);
     };
   }, []);
 
@@ -180,304 +401,511 @@ export function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const initSimFromResult = useCallback((res: CompileResult) => {
-    setAutoClockPort(null);
-    if (res.success) {
-      try {
-        const sim = createSimulator(res);
-        if (res.design.isTestbench) {
-          sim.runUntil(200_000_000n);
-        }
-        simRef.current = sim;
-      } catch {
-        simRef.current = null;
-      }
-    } else {
-      simRef.current = null;
+  const cancelPendingDebounce = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
+  }, []);
+
+  const setSimForTab = useCallback((tabId: string, res: CompileResult): SimEntry => {
+    const entry = initSimEntry(res);
+    simsRef.current.set(tabId, entry);
     setSimTick((t) => t + 1);
+    return entry;
   }, []);
 
+  // Debounced auto-compile for the active tab (gateLevel intentionally omitted so toggling never resets debounce)
   useEffect(() => {
-    initSimFromResult(compileResult);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, code);
-    } catch {
-      // ignore
-    }
-
-    // Skip redundant re-compile if code & selectedEntity already match last compiled state
-    if (
-      lastCompiledRef.current.code === code &&
-      lastCompiledRef.current.entity === selectedEntity
-    ) {
+    const targetId = activeTab.id;
+    const targetCode = activeTab.code;
+    const targetEntity = activeTab.selectedEntity;
+    const last = lastCompiledRef.current.get(targetId);
+    if (last && last.code === targetCode && last.entity === targetEntity) {
       return;
     }
 
-    if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+    cancelPendingDebounce();
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
-      lastCompiledRef.current = { code, entity: selectedEntity };
-      const res = compileVhdl(code, selectedEntity, gateLevel);
-      setCompileResult(res);
-      initSimFromResult(res);
+      lastCompiledRef.current.set(targetId, { code: targetCode, entity: targetEntity });
+      const res = compileVhdl(targetCode, targetEntity, true, { skipSchematic: true });
+      setTabs((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, compileResult: res } : t))
+      );
+      setSimForTab(targetId, res);
     }, 750);
 
     return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
+      cancelPendingDebounce();
     };
-  }, [code, selectedEntity, gateLevel, initSimFromResult]);
+  }, [activeTab.id, activeTab.code, activeTab.selectedEntity, cancelPendingDebounce, setSimForTab]);
 
-  // Separate schematic extraction from compilation so toggling Gate Symbols / RTL Blocks is instant & preserves sim state
+  // Extract schematic once from active tab's compiled design (instant toggle between Gate Symbols / RTL Blocks)
   const liveSchematic = useMemo(
-    () => extractSchematic(compileResult.design, gateLevel),
-    [compileResult.design, gateLevel]
+    () => extractSchematic(activeTab.compileResult.design, gateLevel),
+    [activeTab.compileResult.design, gateLevel]
   );
 
   useEffect(() => {
-    if (!autoClockPort || !simRef.current) return;
-    const clkPort = compileResult.design.ports.find(
-      (p) => p.mode === 'in' && p.name.toLowerCase() === autoClockPort.toLowerCase()
+    const entry = simsRef.current.get(activeTab.id);
+    if (!autoClockPort || !entry?.sim) return;
+    const clkPort = activeTab.compileResult.design.ports.find(
+      (p) => (p.mode === 'in' || p.mode === 'inout') && p.name.toLowerCase() === autoClockPort.toLowerCase()
     );
     if (!clkPort) {
       setAutoClockPort(null);
       return;
     }
     const id = window.setInterval(() => {
-      if (simRef.current) {
-        simRef.current.pulseClock(clkPort.name, 2);
+      const curEntry = simsRef.current.get(activeTab.id);
+      if (curEntry?.sim) {
+        curEntry.sim.pulseClock(clkPort.name, 2);
         setSimTick((t) => t + 1);
       }
     }, 650);
     return () => window.clearInterval(id);
-  }, [autoClockPort, compileResult]);
+  }, [autoClockPort, activeTab.id, activeTab.compileResult.design.ports]);
 
-  // Drag splitters with unmount cleanup
-  const startDragLeft = (e: React.MouseEvent) => {
+  // Pointer-based drag splitters (works for mouse & touch)
+  const startPointerDrag = (
+    e: React.PointerEvent,
+    onMoveDelta: (dx: number, dy: number) => void
+  ) => {
     e.preventDefault();
     dragCleanupRef.current?.();
     setIsDragging(true);
     const startX = e.clientX;
+    const startY = e.clientY;
+    const onMove = (mv: PointerEvent) => {
+      onMoveDelta(mv.clientX - startX, mv.clientY - startY);
+    };
+    const onUp = () => {
+      setIsDragging(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dragCleanupRef.current = null;
+    };
+    dragCleanupRef.current = onUp;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const startDragLeft = (e: React.PointerEvent) => {
     const baseW = examplesOpen ? leftWidth : 0;
-    const onMove = (mv: MouseEvent) => {
-      const next = Math.max(150, Math.min(380, baseW + (mv.clientX - startX)));
+    startPointerDrag(e, (dx) => {
+      const next = Math.max(150, Math.min(380, baseW + dx));
       setExamplesOpen(true);
       setLeftWidth(next);
-    };
-    const onUp = () => {
-      setIsDragging(false);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      dragCleanupRef.current = null;
-    };
-    dragCleanupRef.current = onUp;
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    });
   };
 
-  const startDragMiddleRight = (e: React.MouseEvent) => {
-    e.preventDefault();
-    dragCleanupRef.current?.();
-    setIsDragging(true);
-    const startX = e.clientX;
+  const startDragMiddleRight = (e: React.PointerEvent) => {
     const baseW = middleWidth;
-    const maxW = Math.max(320, (workbenchRef.current?.clientWidth ?? 1200) - (examplesOpen ? leftWidth : 0) - 280);
-    const onMove = (mv: MouseEvent) => {
-      const next = Math.max(260, Math.min(maxW, baseW + (mv.clientX - startX)));
-      setMiddleWidth(next);
-    };
-    const onUp = () => {
-      setIsDragging(false);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      dragCleanupRef.current = null;
-    };
-    dragCleanupRef.current = onUp;
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    const maxW = Math.max(
+      320,
+      (workbenchRef.current?.clientWidth ?? 1200) - (examplesOpen ? leftWidth : 0) - 280
+    );
+    startPointerDrag(e, (dx) => {
+      setMiddleWidth(Math.max(260, Math.min(maxW, baseW + dx)));
+    });
   };
 
-  const startDragConsole = (e: React.MouseEvent) => {
-    e.preventDefault();
-    dragCleanupRef.current?.();
-    setIsDragging(true);
-    const startY = e.clientY;
+  const startDragConsole = (e: React.PointerEvent) => {
     const baseH = consoleOpen ? consoleHeight : 32;
     const maxH = Math.max(160, (middleRef.current?.clientHeight ?? 600) - 160);
-    const onMove = (mv: MouseEvent) => {
-      const next = Math.max(80, Math.min(maxH, baseH - (mv.clientY - startY)));
+    startPointerDrag(e, (_dx, dy) => {
       setConsoleOpen(true);
-      setConsoleHeight(next);
-    };
-    const onUp = () => {
-      setIsDragging(false);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      dragCleanupRef.current = null;
-    };
-    dragCleanupRef.current = onUp;
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+      setConsoleHeight(Math.max(80, Math.min(maxH, baseH - dy)));
+    });
   };
 
+  const startDragBottomSplit = (e: React.PointerEvent) => {
+    const baseH = bottomPanelHeight;
+    const maxH = Math.max(140, (rightPaneRef.current?.clientHeight ?? 700) - 220);
+    startPointerDrag(e, (_dx, dy) => {
+      setBottomPanelHeight(Math.max(120, Math.min(maxH, baseH - dy)));
+    });
+  };
+
+  const compileTabImmediate = useCallback(
+    (
+      tabId: string,
+      nextCode: string,
+      opts?: {
+        selectedEntity?: string;
+        activeExampleId?: string;
+        label?: string;
+        savedCode?: string;
+        resetEditor?: boolean;
+        explicitCompiled?: boolean;
+      }
+    ): CompileResult => {
+      cancelPendingDebounce();
+      setAutoClockPort(null);
+      const res = compileVhdl(nextCode, opts?.selectedEntity, true, { skipSchematic: true });
+      lastCompiledRef.current.set(tabId, { code: nextCode, entity: opts?.selectedEntity });
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                code: nextCode,
+                savedCode: opts?.savedCode !== undefined ? opts.savedCode : t.savedCode,
+                label: opts?.label !== undefined ? opts.label : t.label,
+                activeExampleId:
+                  opts?.activeExampleId !== undefined ? opts.activeExampleId : t.activeExampleId,
+                selectedEntity: opts?.selectedEntity,
+                compileResult: res,
+                explicitCompiled: opts?.explicitCompiled ?? true,
+              }
+            : t
+        )
+      );
+      if (opts?.resetEditor) {
+        editorRef.current?.resetDoc(tabId, nextCode);
+      }
+      setSimForTab(tabId, res);
+      return res;
+    },
+    [cancelPendingDebounce, setSimForTab]
+  );
+
+  const openNewTabWithCode = useCallback(
+    (opts: {
+      code: string;
+      label?: string;
+      activeExampleId?: string;
+      savedCode?: string;
+    }) => {
+      cancelPendingDebounce();
+      setAutoClockPort(null);
+      const session = buildTabSession({
+        code: opts.code,
+        savedCode: opts.savedCode ?? opts.code,
+        label: opts.label ?? '',
+        activeExampleId: opts.activeExampleId ?? 'custom',
+        explicitCompiled: true,
+      });
+      lastCompiledRef.current.set(session.id, { code: session.code, entity: session.selectedEntity });
+      const entry = initSimEntry(session.compileResult);
+      simsRef.current.set(session.id, entry);
+      setTabs((prev) => [...prev, session]);
+      setActiveTabId(session.id);
+      setSimTick((t) => t + 1);
+      if (session.compileResult.design.isTestbench) {
+        setActiveBottomTool('waveform');
+      }
+      return session;
+    },
+    [cancelPendingDebounce]
+  );
+
+  const handleNewTab = useCallback(() => {
+    openNewTabWithCode({
+      code: BLANK_CIRCUIT,
+      activeExampleId: 'custom',
+    });
+    showToast('Opened new circuit tab');
+  }, [openNewTabWithCode, showToast]);
+
+  const handleSwitchTab = useCallback(
+    (nextId: string) => {
+      if (nextId === activeTabId) return;
+      cancelPendingDebounce();
+      setAutoClockPort(null);
+      setActiveTabId(nextId);
+      setSimTick((t) => t + 1);
+    },
+    [activeTabId, cancelPendingDebounce]
+  );
+
+  const handleCloseTab = useCallback(
+    (tabId: string) => {
+      const target = tabs.find((t) => t.id === tabId);
+      if (!target) return;
+      if (target.code !== target.savedCode) {
+        const ok = window.confirm(
+          `Close "${getTabDisplayName(target)}" with unsaved changes?`
+        );
+        if (!ok) return;
+      }
+
+      cancelPendingDebounce();
+      setAutoClockPort(null);
+      simsRef.current.delete(tabId);
+      lastCompiledRef.current.delete(tabId);
+      editorRef.current?.removeDoc(tabId);
+
+      if (tabs.length === 1) {
+        const replacement = buildTabSession({
+          code: BLANK_CIRCUIT,
+          savedCode: BLANK_CIRCUIT,
+          activeExampleId: 'custom',
+          explicitCompiled: true,
+        });
+        lastCompiledRef.current.set(replacement.id, {
+          code: replacement.code,
+          entity: replacement.selectedEntity,
+        });
+        simsRef.current.set(replacement.id, initSimEntry(replacement.compileResult));
+        setTabs([replacement]);
+        setActiveTabId(replacement.id);
+        setSimTick((t) => t + 1);
+        return;
+      }
+
+      const idx = tabs.findIndex((t) => t.id === tabId);
+      const nextTabs = tabs.filter((t) => t.id !== tabId);
+      setTabs(nextTabs);
+      if (activeTabId === tabId) {
+        const fallback = nextTabs[Math.min(idx, nextTabs.length - 1)];
+        setActiveTabId(fallback.id);
+      }
+      setSimTick((t) => t + 1);
+    },
+    [tabs, activeTabId, cancelPendingDebounce]
+  );
+
   const handleCompileNow = useCallback(() => {
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    setExplicitCompiled(true);
-    lastCompiledRef.current = { code, entity: selectedEntity };
-    const res = compileVhdl(code, selectedEntity, gateLevel);
-    setCompileResult(res);
-    initSimFromResult(res);
-    if (res.errorCount > 0 || res.warningCount > 0) {
+    const res = compileTabImmediate(activeTab.id, activeTab.code, {
+      selectedEntity: activeTab.selectedEntity,
+      explicitCompiled: true,
+    });
+    const simEntry = simsRef.current.get(activeTab.id);
+    if (res.errorCount > 0 || res.warningCount > 0 || simEntry?.error) {
       setConsoleOpen(true);
     }
-    showToast(res.success ? 'Compiled cleanly' : `${res.errorCount} error(s) found`);
-  }, [code, selectedEntity, gateLevel, initSimFromResult, showToast]);
+    showToast(
+      simEntry?.error
+        ? 'Compiled with simulator error'
+        : res.success
+        ? 'Compiled cleanly'
+        : `${res.errorCount} error(s) found`
+    );
+  }, [activeTab.id, activeTab.code, activeTab.selectedEntity, compileTabImmediate, showToast]);
 
   const handleSelectExample = (exId: string) => {
     const ex = VHDL_EXAMPLES.find((e) => e.id === exId);
     if (!ex) return;
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
+    const isDirty = activeTab.code !== activeTab.savedCode;
+    if (isDirty) {
+      const ok = window.confirm(
+        `Replace unsaved changes in "${getTabDisplayName(activeTab)}" with "${ex.title}"?\n(Click Cancel and press "+" above the editor to keep your work in its own tab.)`
+      );
+      if (!ok) return;
     }
-    setExplicitCompiled(true);
-    setActiveExampleId(ex.id);
-    setSelectedEntity(undefined);
-    lastCompiledRef.current = { code: ex.code, entity: undefined };
-    setCode(ex.code);
-    const res = compileVhdl(ex.code, undefined, gateLevel);
-    setCompileResult(res);
-    initSimFromResult(res);
+    const res = compileTabImmediate(activeTab.id, ex.code, {
+      selectedEntity: undefined,
+      activeExampleId: ex.id,
+      label: '',
+      savedCode: ex.code,
+      resetEditor: true,
+      explicitCompiled: true,
+    });
     if (res.design.isTestbench) {
-      setActiveDrawer('waveform');
-    } else if (activeDrawer === 'waveform') {
-      setActiveDrawer(null);
+      setActiveBottomTool('waveform');
+    } else if (activeBottomTool === 'waveform') {
+      setActiveBottomTool(null);
     }
   };
 
+  const handleNewBlankCircuit = () => {
+    setFileMenuOpen(false);
+    const isDirty = activeTab.code !== activeTab.savedCode;
+    if (isDirty) {
+      const ok = window.confirm(
+        `Replace unsaved changes in "${getTabDisplayName(activeTab)}" with a blank circuit?`
+      );
+      if (!ok) return;
+    }
+    compileTabImmediate(activeTab.id, BLANK_CIRCUIT, {
+      selectedEntity: undefined,
+      activeExampleId: 'custom',
+      label: '',
+      savedCode: BLANK_CIRCUIT,
+      resetEditor: true,
+      explicitCompiled: true,
+    });
+  };
+
   const handleApplyFix = (fix: NonNullable<Diagnostic['fix']>) => {
-    // Guard against stale diagnostic offsets when user has edited code since last compile
-    if (compileResult.source !== code) {
+    if (activeTab.compileResult.source !== activeTab.code) {
       showToast('Recompiling first — click fix again');
       handleCompileNow();
       return;
     }
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    setExplicitCompiled(true);
-    const start = Math.max(0, Math.min(code.length, fix.span.offset));
-    const end = Math.max(start, Math.min(code.length, fix.span.offset + fix.span.length));
-    const next = code.slice(0, start) + fix.replacement + code.slice(end);
-    lastCompiledRef.current = { code: next, entity: selectedEntity };
-    setCode(next);
-    const res = compileVhdl(next, selectedEntity, gateLevel);
-    setCompileResult(res);
-    initSimFromResult(res);
+    const start = Math.max(0, Math.min(activeTab.code.length, fix.span.offset));
+    const end = Math.max(start, Math.min(activeTab.code.length, fix.span.offset + fix.span.length));
+    const next = activeTab.code.slice(0, start) + fix.replacement + activeTab.code.slice(end);
+    compileTabImmediate(activeTab.id, next, {
+      selectedEntity: activeTab.selectedEntity,
+      explicitCompiled: true,
+    });
   };
 
+  const handleCodeChange = useCallback(
+    (next: string) => {
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.id === activeTabId
+            ? {
+                ...t,
+                code: next,
+                explicitCompiled: false,
+                activeExampleId: t.activeExampleId !== 'custom' ? 'custom' : t.activeExampleId,
+              }
+            : t
+        )
+      );
+    },
+    [activeTabId]
+  );
+
+  const handleSetSelectedEntity = (nextEntity: string) => {
+    compileTabImmediate(activeTab.id, activeTab.code, {
+      selectedEntity: nextEntity,
+      explicitCompiled: activeTab.explicitCompiled,
+    });
+  };
+
+  const activeSimEntry = simsRef.current.get(activeTab.id) ?? { sim: null, error: null };
+  const sim = activeSimEntry.sim;
+  const simError = activeSimEntry.error;
+
   const handleSetInput = (portName: string, value: string) => {
-    if (!simRef.current) return;
-    simRef.current.setInputValue(portName, value);
+    if (!sim) return;
+    sim.setInputValue(portName, value);
     setSimTick((t) => t + 1);
   };
 
   const handleToggleInput = (portName: string) => {
-    if (!simRef.current) return;
-    const port = compileResult.design.ports.find(
+    if (!sim) return;
+    const port = activeTab.compileResult.design.ports.find(
       (p) => p.name.toLowerCase() === portName.toLowerCase()
     );
     if (!port) return;
-    const cur = simRef.current.getSignalString(port.name);
+    const cur = sim.getSignalString(port.name);
     if (!port.isVector) {
       if (port.type.scalarKind === 'boolean') {
-        simRef.current.setInputValue(port.name, cur.toLowerCase() === 'true' ? 'false' : 'true');
+        sim.setInputValue(port.name, cur.toLowerCase() === 'true' ? 'false' : 'true');
       } else if (port.type.scalarKind === 'integer') {
         const hi = port.type.rangeHigh ?? 15;
         const lo = port.type.rangeLow ?? 0;
         const num = parseInt(cur, 10) || 0;
-        simRef.current.setInputValue(port.name, num >= hi ? lo : num + 1);
+        sim.setInputValue(port.name, num >= hi ? lo : num + 1);
       } else if (port.type.scalarKind === 'enum' && port.type.enumLiterals?.length) {
         const idx = port.type.enumLiterals.findIndex((l) => l.toLowerCase() === cur.toLowerCase());
         const nextLit = port.type.enumLiterals[(idx + 1) % port.type.enumLiterals.length];
-        simRef.current.setInputValue(port.name, nextLit);
+        sim.setInputValue(port.name, nextLit);
       } else {
-        simRef.current.setInputValue(port.name, cur === '1' ? '0' : '1');
+        sim.setInputValue(port.name, cur === '1' ? '0' : '1');
       }
     } else {
       const maskBits = Math.min(16, port.width);
       const num = /^[01]+$/.test(cur) ? parseInt(cur.slice(-maskBits), 2) : 0;
       const next = (num + 1) % (1 << maskBits);
-      const prefix = port.width > maskBits ? cur.slice(0, port.width - maskBits).padStart(port.width - maskBits, '0') : '';
-      simRef.current.setInputValue(port.name, prefix + next.toString(2).padStart(maskBits, '0'));
+      const prefix =
+        port.width > maskBits
+          ? cur.slice(0, port.width - maskBits).padStart(port.width - maskBits, '0')
+          : '';
+      sim.setInputValue(port.name, prefix + next.toString(2).padStart(maskBits, '0'));
     }
     setSimTick((t) => t + 1);
   };
 
   const handlePulseClock = (portName: string) => {
-    if (!simRef.current) return;
-    simRef.current.pulseClock(portName, 2);
+    if (!sim) return;
+    sim.pulseClock(portName, 2);
     setSimTick((t) => t + 1);
   };
 
   const handleResetSim = () => {
-    if (!simRef.current) return;
+    if (!sim) return;
     setAutoClockPort(null);
-    simRef.current.reset();
-    if (compileResult.design.isTestbench) {
-      simRef.current.runUntil(200_000_000n);
+    sim.reset();
+    if (activeTab.compileResult.design.isTestbench) {
+      sim.runUntil(200_000_000n);
     }
     setSimTick((t) => t + 1);
   };
 
   const handleRunTestbench = (ns: number) => {
-    if (!simRef.current) return;
-    simRef.current.reset();
-    simRef.current.runUntil(BigInt(ns) * 1_000_000n);
+    if (!sim) return;
+    sim.reset();
+    sim.runUntil(BigInt(ns) * 1_000_000n);
     setSimTick((t) => t + 1);
   };
 
   const handleApplyTruthRow = (inputs: Record<string, string>) => {
-    if (!simRef.current) return;
-    simRef.current.setInputValuesBatch(inputs);
+    if (!sim) return;
+    sim.setInputValuesBatch(inputs);
     setSimTick((t) => t + 1);
   };
+
+  const loadOpenedFile = useCallback(
+    (name: string, content: string) => {
+      const isDirty = activeTab.code !== activeTab.savedCode;
+      if (isDirty) {
+        openNewTabWithCode({ code: content, savedCode: content, label: name });
+        showToast(`Opened ${name} in new tab`);
+      } else {
+        compileTabImmediate(activeTab.id, content, {
+          selectedEntity: undefined,
+          activeExampleId: 'custom',
+          label: name,
+          savedCode: content,
+          resetEditor: true,
+          explicitCompiled: true,
+        });
+        showToast(`Opened ${name}`);
+      }
+    },
+    [activeTab.id, activeTab.code, activeTab.savedCode, compileTabImmediate, openNewTabWithCode, showToast]
+  );
 
   const handleOpenVhd = useCallback(async () => {
     setFileMenuOpen(false);
     if (window.vhdlDesktop) {
       const res = await window.vhdlDesktop.openVhd();
       if (res) {
-        setExplicitCompiled(true);
-        setActiveExampleId('custom');
-        setSelectedEntity(undefined);
-        setCode(res.content);
-        showToast(`Opened ${res.name}`);
+        loadOpenedFile(res.name, res.content);
       }
     } else {
       fileInputRef.current?.click();
     }
-  }, [showToast]);
+  }, [loadOpenedFile]);
 
   const handleSaveVhd = useCallback(async () => {
     setFileMenuOpen(false);
-    const defaultName = `${compileResult.design.topEntity || 'circuit'}.vhd`;
+    const defaultName = getTabDisplayName(activeTab);
     if (window.vhdlDesktop) {
-      const saved = await window.vhdlDesktop.saveVhd({ defaultName, content: code });
-      if (saved) showToast('Saved VHDL file');
+      const result = await window.vhdlDesktop.saveVhd({ defaultName, content: activeTab.code });
+      if (typeof result === 'string') {
+        const base = result.split(/[\\/]/).pop() || defaultName;
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.id === activeTab.id ? { ...t, savedCode: activeTab.code, label: base } : t
+          )
+        );
+        showToast('Saved VHDL file');
+      } else if (result && typeof result === 'object') {
+        if (result.ok) {
+          const base = result.filePath?.split(/[\\/]/).pop() || defaultName;
+          setTabs((prev) =>
+            prev.map((t) =>
+              t.id === activeTab.id ? { ...t, savedCode: activeTab.code, label: base } : t
+            )
+          );
+          showToast(`Saved ${base}`);
+        } else if (!result.canceled && result.error) {
+          showToast(`Save failed: ${result.error}`);
+        }
+      }
     } else {
-      const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+      const blob = new Blob([activeTab.code], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -486,10 +914,14 @@ export function App() {
       a.click();
       document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTabs((prev) =>
+        prev.map((t) => (t.id === activeTab.id ? { ...t, savedCode: activeTab.code } : t))
+      );
+      showToast(`Downloaded ${defaultName}`);
     }
-  }, [code, compileResult.design.topEntity, showToast]);
+  }, [activeTab, showToast]);
 
-  // Listen for Electron native menu shortcuts (Open, Save, Compile, Toggle Examples)
+  // Native Electron menu shortcuts
   useEffect(() => {
     if (!window.vhdlDesktop) return;
     const unsubOpen = window.vhdlDesktop.onMenuOpen(() => {
@@ -512,16 +944,36 @@ export function App() {
     };
   }, [handleOpenVhd, handleSaveVhd, handleCompileNow]);
 
+  // Web-mode keyboard shortcuts matching Desktop App (Ctrl+O, Ctrl+S, Ctrl+Enter, F5, Ctrl+B)
+  useEffect(() => {
+    if (window.vhdlDesktop) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F5' || (mod && e.key === 'Enter')) {
+        e.preventDefault();
+        handleCompileNow();
+      } else if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveVhd();
+      } else if (mod && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        void handleOpenVhd();
+      } else if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setExamplesOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleCompileNow, handleSaveVhd, handleOpenVhd]);
+
   const handleUploadVhdFallback = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setExplicitCompiled(true);
-        setActiveExampleId('custom');
-        setSelectedEntity(undefined);
-        setCode(reader.result);
+        loadOpenedFile(file.name, reader.result);
       }
     };
     reader.readAsText(file);
@@ -531,7 +983,7 @@ export function App() {
   const handleShareCode = async () => {
     setFileMenuOpen(false);
     try {
-      const bytes = new TextEncoder().encode(code);
+      const bytes = new TextEncoder().encode(activeTab.code);
       let bin = '';
       for (const b of bytes) bin += String.fromCharCode(b);
       const encoded = btoa(bin);
@@ -541,6 +993,10 @@ export function App() {
       }
       const baseUrl = window.location.href.split('#')[0];
       const url = `${baseUrl}#code=${encoded}`;
+      if (url.length > 12000) {
+        showToast('Code is too large for a share link — save .vhd instead');
+        return;
+      }
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
         showToast('Share link copied');
@@ -552,8 +1008,8 @@ export function App() {
     }
   };
 
-  const toggleDrawer = (tool: Exclude<DrawerTool, null>) => {
-    setActiveDrawer((cur) => (cur === tool ? null : tool));
+  const toggleBottomTool = (tool: Exclude<BottomTool, null>) => {
+    setActiveBottomTool((cur) => (cur === tool ? null : tool));
   };
 
   const categories: Array<'Gates' | 'Combinational' | 'Arithmetic' | 'Sequential' | 'Testbench'> = [
@@ -564,26 +1020,24 @@ export function App() {
     'Testbench',
   ];
 
-  const sim = simRef.current;
-
-  // Before Compile is clicked, only surface major blocking errors (avoid nagging at each step)
+  // Before Compile is clicked, only surface major blocking errors
   const visibleDiagnostics = useMemo(() => {
-    if (explicitCompiled) return compileResult.diagnostics;
-    return compileResult.diagnostics.filter((d) => d.severity === 'error');
-  }, [compileResult.diagnostics, explicitCompiled]);
+    if (activeTab.explicitCompiled) return activeTab.compileResult.diagnostics;
+    return activeTab.compileResult.diagnostics.filter((d) => d.severity === 'error');
+  }, [activeTab.compileResult.diagnostics, activeTab.explicitCompiled]);
 
   const visibleErrorCount = visibleDiagnostics.filter((d) => d.severity === 'error').length;
   const visibleWarnCount = visibleDiagnostics.filter((d) => d.severity === 'warning').length;
   const problemLogs = useMemo(() => {
     if (!sim) return [];
-    // Show note/stdout logs (testbench pass reports & textio) in addition to warnings/errors;
-    // normal clean combinational compiles emit zero logs so console remains completely clear!
     return sim.logs;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim, simTick]);
   const isRunCompletelyClean =
     visibleErrorCount === 0 &&
     visibleWarnCount === 0 &&
     !sim?.runtimeError &&
+    !simError &&
     problemLogs.length === 0;
 
   return (
@@ -594,7 +1048,7 @@ export function App() {
           <button
             className={`btn btn-ghost ${examplesOpen ? 'active-toggle' : ''}`}
             onClick={() => setExamplesOpen((v) => !v)}
-            title="Toggle Examples Library (roll in/out)"
+            title="Toggle Examples Library (Ctrl+B)"
           >
             <PanelLeft size={15} /> Examples
           </button>
@@ -610,14 +1064,14 @@ export function App() {
             <span>VHDL Studio</span>
           </div>
 
-          {compileResult.design.availableEntities.length > 1 && (
+          {activeTab.compileResult.design.availableEntities.length > 1 && (
             <select
               className="select-compact"
-              value={compileResult.design.topEntity}
-              onChange={(e) => setSelectedEntity(e.target.value)}
+              value={activeTab.compileResult.design.topEntity}
+              onChange={(e) => handleSetSelectedEntity(e.target.value)}
               title="Select top-level entity"
             >
-              {compileResult.design.availableEntities.map((ent) => (
+              {activeTab.compileResult.design.availableEntities.map((ent) => (
                 <option key={ent.name} value={ent.name}>
                   {ent.name} ({ent.portCount === 0 ? 'TB' : `${ent.portCount}p`})
                 </option>
@@ -627,32 +1081,40 @@ export function App() {
         </div>
 
         <div className="toolbar-group">
+          {swUpdateAvailable && (
+            <button
+              className="btn btn-xs"
+              onClick={() => window.location.reload()}
+              title="A cached offline update is ready"
+            >
+              Update ready — Reload
+            </button>
+          )}
           {toast && <span className="pill">{toast}</span>}
 
-          <button className="btn btn-primary" onClick={handleCompileNow}>
+          <button className="btn btn-primary" onClick={handleCompileNow} title="Compile & Simulate (F5 / Ctrl+Enter)">
             <Play size={13} /> Compile
           </button>
 
-          {/* Nice Roll-Out Panel Toggles (hide away cleanly when clicked again) */}
           <button
-            className={`btn btn-ghost ${activeDrawer === 'waveform' ? 'active-toggle' : ''}`}
-            onClick={() => toggleDrawer('waveform')}
-            title="Roll out/in Timing Waveform"
+            className={`btn btn-ghost ${activeBottomTool === 'waveform' ? 'active-toggle' : ''}`}
+            onClick={() => toggleBottomTool('waveform')}
+            title="Show/hide Timing Waveform below the Schematic"
           >
             <Activity size={14} /> Waveform
           </button>
 
           <button
-            className={`btn btn-ghost ${activeDrawer === 'truth' ? 'active-toggle' : ''}`}
-            onClick={() => toggleDrawer('truth')}
-            title="Roll out/in Truth Table"
+            className={`btn btn-ghost ${activeBottomTool === 'truth' ? 'active-toggle' : ''}`}
+            onClick={() => toggleBottomTool('truth')}
+            title="Show/hide Truth Table below the Schematic"
           >
             <Table2 size={14} /> Truth Table
           </button>
 
           <button
-            className={`btn btn-ghost ${activeDrawer === 'guide' ? 'active-toggle' : ''}`}
-            onClick={() => toggleDrawer('guide')}
+            className={`btn btn-ghost ${guideOpen ? 'active-toggle' : ''}`}
+            onClick={() => setGuideOpen((v) => !v)}
             title="Roll out/in Coding Guide, Snippets & IEEE Libraries"
           >
             <BookOpen size={14} /> Guide
@@ -663,6 +1125,7 @@ export function App() {
             <button
               className={`btn btn-ghost ${fileMenuOpen ? 'active-toggle' : ''}`}
               onClick={() => setFileMenuOpen((v) => !v)}
+              aria-expanded={fileMenuOpen}
             >
               File <ChevronDown size={13} />
             </button>
@@ -672,21 +1135,22 @@ export function App() {
                   className="dropdown-item"
                   onClick={() => {
                     setFileMenuOpen(false);
-                    setActiveExampleId('custom');
-                    setSelectedEntity(undefined);
-                    setCode(BLANK_CIRCUIT);
+                    handleNewTab();
                   }}
                 >
-                  <FilePlus2 size={14} /> New Blank Circuit
+                  <Plus size={14} /> New Tab
                 </button>
-                <button className="dropdown-item" onClick={handleOpenVhd}>
+                <button className="dropdown-item" onClick={handleNewBlankCircuit}>
+                  <FilePlus2 size={14} /> Reset Tab to Blank
+                </button>
+                <button className="dropdown-item" onClick={() => void handleOpenVhd()}>
                   <FolderOpen size={14} /> Open .vhd...
                 </button>
-                <button className="dropdown-item" onClick={handleSaveVhd}>
+                <button className="dropdown-item" onClick={() => void handleSaveVhd()}>
                   <Download size={14} /> Save .vhd...
                 </button>
                 <div className="dropdown-sep" />
-                <button className="dropdown-item" onClick={handleShareCode}>
+                <button className="dropdown-item" onClick={() => void handleShareCode()}>
                   <Share2 size={14} /> Copy Share URL
                 </button>
               </div>
@@ -727,7 +1191,7 @@ export function App() {
                   {items.map((ex) => (
                     <button
                       key={ex.id}
-                      className={`example-item ${activeExampleId === ex.id ? 'active' : ''}`}
+                      className={`example-item ${activeTab.activeExampleId === ex.id ? 'active' : ''}`}
                       onClick={() => handleSelectExample(ex.id)}
                     >
                       <div className="example-title">
@@ -744,43 +1208,93 @@ export function App() {
 
         {examplesOpen && (
           <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize Examples panel"
             className={`splitter-v ${isDragging ? 'dragging' : ''}`}
-            onMouseDown={startDragLeft}
-            title="Drag to resize Examples panel"
+            onPointerDown={startDragLeft}
+            onDoubleClick={() => setLeftWidth(DEFAULT_LEFT_W)}
+            title="Drag to resize Examples panel (double-click to reset)"
           />
         )}
 
-        {/* 2. MIDDLE: Code Editor + Compiler Diagnostic Console Underneath */}
-        <section
-          ref={middleRef}
-          className="middle-pane"
-          style={{ width: middleWidth }}
-        >
-          <div className="pane-header">
-            <span className="mono" style={{ textTransform: 'none', color: '#cccccc' }}>
-              {compileResult.design.topEntity ? `${compileResult.design.topEntity}.vhd` : 'design.vhd'}
-            </span>
-            <span style={{ fontSize: 10.5, textTransform: 'none', color: '#858585' }}>
-              {compileResult.guidance.detectedStyle}
+        {/* 2. MIDDLE: Multi-Tab Bar + Code Editor + Compiler Diagnostic Console Underneath */}
+        <section ref={middleRef} className="middle-pane" style={{ width: middleWidth }}>
+          <div className="tab-bar">
+            <div className="tab-list" role="tablist" aria-label="Open VHDL circuit tabs">
+              {tabs.map((tab) => {
+                const isActive = tab.id === activeTab.id;
+                const isDirty = tab.code !== tab.savedCode;
+                const hasErr = tab.compileResult.errorCount > 0;
+                const name = getTabDisplayName(tab);
+                return (
+                  <div
+                    key={tab.id}
+                    role="tab"
+                    tabIndex={0}
+                    aria-selected={isActive}
+                    className={`editor-tab ${isActive ? 'active' : ''}`}
+                    onClick={() => handleSwitchTab(tab.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSwitchTab(tab.id);
+                      }
+                    }}
+                    title={`${name}${isDirty ? ' (unsaved)' : ''}${hasErr ? ' — has errors' : ''}`}
+                  >
+                    {hasErr ? (
+                      <span className="tab-dot err" aria-hidden="true" />
+                    ) : isDirty ? (
+                      <span className="tab-dot" aria-hidden="true" />
+                    ) : null}
+                    <span className="tab-title">{name}</span>
+                    <button
+                      type="button"
+                      className="tab-close"
+                      aria-label={`Close ${name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCloseTab(tab.id);
+                      }}
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="tab-add-btn"
+              onClick={handleNewTab}
+              aria-label="New independent circuit tab"
+              title="Open a new independent code & simulation tab"
+            >
+              <Plus size={14} />
+            </button>
+            <span className="tab-meta" title="Detected coding style">
+              {activeTab.compileResult.guidance.detectedStyle}
             </span>
           </div>
 
           <CodeEditor
             ref={editorRef}
-            value={code}
-            onChange={(next) => {
-              setExplicitCompiled(false);
-              setCode(next);
-              if (activeExampleId !== 'custom') setActiveExampleId('custom');
-            }}
+            docKey={activeTab.id}
+            value={activeTab.code}
+            onChange={handleCodeChange}
             diagnostics={visibleDiagnostics}
             onApplyFix={handleApplyFix}
           />
 
           <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize Compiler Diagnostic Console"
             className={`splitter-h ${isDragging ? 'dragging' : ''}`}
-            onMouseDown={startDragConsole}
-            title="Drag to resize Compiler Diagnostic Console"
+            onPointerDown={startDragConsole}
+            onDoubleClick={() => setConsoleHeight(DEFAULT_CONSOLE_H)}
+            title="Drag to resize Compiler Diagnostic Console (double-click to reset)"
           />
 
           <div
@@ -794,8 +1308,8 @@ export function App() {
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 Compiler & Diagnostic Console
-                <span className={`pill ${visibleErrorCount === 0 ? 'pill-ok' : 'pill-err'}`}>
-                  {visibleErrorCount} err
+                <span className={`pill ${visibleErrorCount === 0 && !simError ? 'pill-ok' : 'pill-err'}`}>
+                  {visibleErrorCount + (simError ? 1 : 0)} err
                 </span>
                 {visibleWarnCount > 0 && (
                   <span className="pill pill-warn">{visibleWarnCount} warn</span>
@@ -810,6 +1324,12 @@ export function App() {
               <div className="pane-body">
                 {!isRunCompletelyClean && (
                   <>
+                    {simError && (
+                      <div className="diag-item" style={{ color: '#f48771' }}>
+                        <span>Simulator Init Error: {simError}</span>
+                      </div>
+                    )}
+
                     {sim?.runtimeError && (
                       <div className="diag-item" style={{ color: '#f48771' }}>
                         <span>Runtime Halt: {sim.runtimeError}</span>
@@ -832,13 +1352,20 @@ export function App() {
                             <span className="mono" style={{ fontSize: 11, color: '#858585' }}>
                               Ln {d.span.line}:{d.span.col} [{d.code}]
                             </span>
-                            <span style={{ color: d.severity === 'error' ? '#f48771' : '#dcdcaa', fontWeight: 500 }}>
+                            <span
+                              style={{
+                                color: d.severity === 'error' ? '#f48771' : '#dcdcaa',
+                                fontWeight: 500,
+                              }}
+                            >
                               {d.message}
                             </span>
                           </div>
-                          {explicitCompiled && d.hint && <div className="diag-hint">Tip: {d.hint}</div>}
+                          {activeTab.explicitCompiled && d.hint && (
+                            <div className="diag-hint">Tip: {d.hint}</div>
+                          )}
                         </div>
-                        {explicitCompiled && d.fix && (
+                        {activeTab.explicitCompiled && d.fix && (
                           <button
                             className="btn btn-xs"
                             onClick={(ev) => {
@@ -883,24 +1410,32 @@ export function App() {
         </section>
 
         <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize Code vs Gate Diagrams"
           className={`splitter-v ${isDragging ? 'dragging' : ''}`}
-          onMouseDown={startDragMiddleRight}
-          title="Drag to resize Code vs Gate Diagrams"
+          onPointerDown={startDragMiddleRight}
+          onDoubleClick={() => setMiddleWidth(DEFAULT_MID_W)}
+          title="Drag to resize Code vs Gate Diagrams (double-click to reset)"
         />
 
-        {/* 3. RIGHT: Gate Diagrams & Live Circuit Simulator */}
-        <section className="right-pane">
+        {/* 3. RIGHT: Gate Diagrams (top) + Non-Overlapping Waveform / Truth Table (bottom) */}
+        <section ref={rightPaneRef} className="right-pane">
           <div className="pane-header">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Cpu size={13} /> Gate Structure & Live Simulation
             </span>
-            <span className={`pill ${compileResult.success ? 'pill-ok' : 'pill-err'}`}>
-              {compileResult.success ? 'Live' : 'Fix Errors'}
+            <span
+              className={`pill ${
+                activeTab.compileResult.success && !simError ? 'pill-ok' : 'pill-err'
+              }`}
+            >
+              {simError ? 'Sim Error' : activeTab.compileResult.success ? 'Live' : 'Fix Errors'}
             </span>
           </div>
 
           <HardwareLabBar
-            design={compileResult.design}
+            design={activeTab.compileResult.design}
             simulator={sim}
             simTick={simTick}
             autoClockPort={autoClockPort}
@@ -913,7 +1448,7 @@ export function App() {
             onRunTestbench={handleRunTestbench}
           />
 
-          <div className="pane-body">
+          <div className="right-top-schematic">
             <ErrorBoundary fallbackTitle="Gate diagram recovered from an unexpected syntax state">
               <SchematicView
                 graph={liveSchematic}
@@ -926,37 +1461,87 @@ export function App() {
             </ErrorBoundary>
           </div>
 
-          {/* Roll-out Drawer for Waveform / Truth Table / Guide */}
-          <div className={`rollout-drawer ${activeDrawer ? 'open' : ''}`}>
+          {activeBottomTool && (
+            <>
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize Waveform or Truth Table panel"
+                className={`splitter-h ${isDragging ? 'dragging' : ''}`}
+                onPointerDown={startDragBottomSplit}
+                onDoubleClick={() => setBottomPanelHeight(DEFAULT_BOTTOM_H)}
+                title="Drag to resize Waveform / Truth Table (double-click to reset)"
+              />
+              <div
+                className={`right-bottom-panel ${isDragging ? '' : 'animated'}`}
+                style={{ height: bottomPanelHeight }}
+              >
+                <div className="pane-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <button
+                      type="button"
+                      className={`tab-switch-btn ${activeBottomTool === 'waveform' ? 'active' : ''}`}
+                      onClick={() => setActiveBottomTool('waveform')}
+                    >
+                      Waveform
+                    </button>
+                    <button
+                      type="button"
+                      className={`tab-switch-btn ${activeBottomTool === 'truth' ? 'active' : ''}`}
+                      onClick={() => setActiveBottomTool('truth')}
+                    >
+                      Truth Table
+                    </button>
+                  </div>
+                  <button
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => setActiveBottomTool(null)}
+                    title="Close bottom panel"
+                    aria-label="Close Waveform / Truth Table panel"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="pane-body" style={{ overflow: 'hidden' }}>
+                  {activeBottomTool === 'waveform' && (
+                    <WaveformView
+                      design={activeTab.compileResult.design}
+                      samples={sim?.waveform ?? []}
+                      truncated={sim?.waveformTruncated ?? false}
+                      resetKey={activeTab.id}
+                    />
+                  )}
+                  {activeBottomTool === 'truth' && (
+                    <TruthTableView
+                      truthTable={activeTab.compileResult.truthTable}
+                      simulator={sim}
+                      simTick={simTick}
+                      entityName={activeTab.compileResult.design.topEntity}
+                      onApplyRowInputs={handleApplyTruthRow}
+                    />
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Roll-out Drawer overlay for Coding Guide only */}
+          <div className={`rollout-drawer ${guideOpen ? 'open' : ''}`}>
             <div className="pane-header">
-              <span>
-                {activeDrawer === 'waveform'
-                  ? 'Timing Waveform'
-                  : activeDrawer === 'truth'
-                  ? 'Truth Table'
-                  : activeDrawer === 'guide'
-                  ? 'Coding Guide & IEEE Libraries'
-                  : ''}
-              </span>
-              <button className="btn btn-ghost btn-xs" onClick={() => setActiveDrawer(null)} title="Roll away">
+              <span>Coding Guide & IEEE Libraries</span>
+              <button
+                className="btn btn-ghost btn-xs"
+                onClick={() => setGuideOpen(false)}
+                title="Roll away"
+                aria-label="Close Coding Guide"
+              >
                 <X size={14} />
               </button>
             </div>
             <div className="pane-body">
-              {activeDrawer === 'waveform' && (
-                <WaveformView design={compileResult.design} samples={sim?.waveform ?? []} />
-              )}
-              {activeDrawer === 'truth' && (
-                <TruthTableView
-                  truthTable={compileResult.truthTable}
-                  simulator={sim}
-                  simTick={simTick}
-                  onApplyRowInputs={handleApplyTruthRow}
-                />
-              )}
-              {activeDrawer === 'guide' && (
+              {guideOpen && (
                 <GuidancePanel
-                  guidance={compileResult.guidance}
+                  guidance={activeTab.compileResult.guidance}
                   isOnline={isOnline}
                   onInsertSnippet={(snippet) => {
                     editorRef.current?.insertText(snippet);
@@ -972,10 +1557,16 @@ export function App() {
       <footer className="status-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <span>
-            {compileResult.success ? '✓ Ready' : `✕ ${compileResult.errorCount} Error(s)`}
+            {simError
+              ? '✕ Sim Error'
+              : activeTab.compileResult.success
+              ? '✓ Ready'
+              : `✕ ${activeTab.compileResult.errorCount} Error(s)`}
           </span>
-          <span>{compileResult.design.topEntity || 'No Entity'}</span>
-          <span>{compileResult.guidance.detectedStyle}</span>
+          <span>{activeTab.compileResult.design.topEntity || 'No Entity'}</span>
+          <span>
+            {tabs.length} {tabs.length === 1 ? 'tab' : 'tabs'}
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span>{window.vhdlDesktop?.isDesktop ? 'Desktop App' : 'Web Mode'}</span>

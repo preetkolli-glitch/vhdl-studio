@@ -6,9 +6,28 @@ import './index.css';
 
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // ignore service worker registration errors
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        const notifyUpdate = () => {
+          window.dispatchEvent(new CustomEvent('vhdl-sw-update'));
+        };
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          notifyUpdate();
+        }
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              notifyUpdate();
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // ignore service worker registration errors
+      });
   });
 }
 

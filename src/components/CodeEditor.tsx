@@ -13,16 +13,19 @@ import { createVhdlLinter, vhdlCompletions, vhdlLanguage } from '../editor/vhdlL
 export interface CodeEditorHandle {
   focusLine: (line: number, col?: number) => void;
   insertText: (snippet: string) => void;
+  resetDoc: (docKey: string, nextValue: string) => void;
+  removeDoc: (docKey: string) => void;
 }
 
 interface CodeEditorProps {
+  docKey: string;
   value: string;
   onChange: (next: string) => void;
   diagnostics: Diagnostic[];
   onApplyFix: (fix: NonNullable<Diagnostic['fix']>) => void;
 }
 
-// Simple, clean syntax colors: light purple for libraries, bright blue for core keywords
+// Simple, clean syntax colors: light purple libraries, bright blue core keywords
 const vhdlHighlight = HighlightStyle.define([
   { tag: tags.namespace, color: '#cba6f7', fontWeight: '500' },
   { tag: tags.keyword, color: '#4fc1ff', fontWeight: '600' },
@@ -86,9 +89,11 @@ const vscodeDarkTheme = EditorView.theme(
 );
 
 export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
-  ({ value, onChange, diagnostics, onApplyFix }, ref) => {
+  ({ docKey, value, onChange, diagnostics, onApplyFix }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
+    const stateCacheRef = useRef<Map<string, EditorState>>(new Map());
+    const activeKeyRef = useRef<string>(docKey);
     const diagsRef = useRef<Diagnostic[]>(diagnostics);
     const fixRef = useRef(onApplyFix);
     const onChangeRef = useRef(onChange);
@@ -97,36 +102,9 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
     fixRef.current = onApplyFix;
     onChangeRef.current = onChange;
 
-    useImperativeHandle(ref, () => ({
-      focusLine: (line: number, col = 1) => {
-        const view = viewRef.current;
-        if (!view) return;
-        const clampedLine = Math.max(1, Math.min(line, view.state.doc.lines));
-        const lineInfo = view.state.doc.line(clampedLine);
-        const pos = Math.min(lineInfo.to, lineInfo.from + Math.max(0, col - 1));
-        view.dispatch({
-          selection: { anchor: pos },
-          effects: EditorView.scrollIntoView(pos, { y: 'center' }),
-        });
-        view.focus();
-      },
-      insertText: (snippet: string) => {
-        const view = viewRef.current;
-        if (!view) return;
-        const sel = view.state.selection.main;
-        view.dispatch({
-          changes: { from: sel.from, to: sel.to, insert: snippet },
-          selection: { anchor: sel.from + snippet.length },
-        });
-        view.focus();
-      },
-    }));
-
-    useEffect(() => {
-      if (!containerRef.current) return;
-
-      const state = EditorState.create({
-        doc: value,
+    const createEditorState = (doc: string) =>
+      EditorState.create({
+        doc,
         extensions: [
           lineNumbers(),
           highlightActiveLineGutter(),
@@ -138,6 +116,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
           vhdlLanguage,
           syntaxHighlighting(vhdlHighlight),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          // Click-only autocomplete: Enter always inserts a newline; mouse click accepts a suggestion
           autocompletion({
             override: [vhdlCompletions],
             defaultKeymap: false,
@@ -166,8 +145,49 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         ],
       });
 
+    useImperativeHandle(ref, () => ({
+      focusLine: (line: number, col = 1) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const clampedLine = Math.max(1, Math.min(line, view.state.doc.lines));
+        const lineInfo = view.state.doc.line(clampedLine);
+        const pos = Math.min(lineInfo.to, lineInfo.from + Math.max(0, col - 1));
+        view.dispatch({
+          selection: { anchor: pos },
+          effects: EditorView.scrollIntoView(pos, { y: 'center' }),
+        });
+        view.focus();
+      },
+      insertText: (snippet: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const sel = view.state.selection.main;
+        view.dispatch({
+          changes: { from: sel.from, to: sel.to, insert: snippet },
+          selection: { anchor: sel.from + snippet.length },
+        });
+        view.focus();
+      },
+      resetDoc: (targetKey: string, nextValue: string) => {
+        const fresh = createEditorState(nextValue);
+        stateCacheRef.current.set(targetKey, fresh);
+        if (activeKeyRef.current === targetKey && viewRef.current) {
+          viewRef.current.setState(fresh);
+        }
+      },
+      removeDoc: (targetKey: string) => {
+        stateCacheRef.current.delete(targetKey);
+      },
+    }));
+
+    useEffect(() => {
+      if (!containerRef.current) return;
+      const initialState = createEditorState(value);
+      stateCacheRef.current.set(docKey, initialState);
+      activeKeyRef.current = docKey;
+
       const view = new EditorView({
-        state,
+        state: initialState,
         parent: containerRef.current,
       });
       viewRef.current = view;
@@ -179,18 +199,33 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Switch EditorState cleanly per tab (preserving cursor, scroll, and undo history per tab)
     useEffect(() => {
       const view = viewRef.current;
       if (!view) return;
+
+      if (activeKeyRef.current !== docKey) {
+        stateCacheRef.current.set(activeKeyRef.current, view.state);
+        activeKeyRef.current = docKey;
+        let nextState = stateCacheRef.current.get(docKey);
+        if (!nextState || nextState.doc.toString() !== value) {
+          nextState = createEditorState(value);
+          stateCacheRef.current.set(docKey, nextState);
+        }
+        view.setState(nextState);
+        return;
+      }
+
       const current = view.state.doc.toString();
       if (current !== value) {
         view.dispatch({
           changes: { from: 0, to: current.length, insert: value },
         });
       }
-    }, [value]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [docKey, value]);
 
-    return <div ref={containerRef} className="editor-wrap" />;
+    return <div ref={containerRef} className="editor-wrap" aria-label="VHDL code editor" />;
   }
 );
 

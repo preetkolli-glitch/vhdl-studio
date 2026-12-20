@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vhdl-studio-offline-v3';
+const CACHE_NAME = 'vhdl-studio-offline-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -9,8 +9,14 @@ self.addEventListener('install', (event) => {
         const res = await fetch('./index.html');
         if (res.ok) {
           const html = await res.text();
-          const assetMatches = html.match(/\.?\/assets\/[^"'\s)]+/g) || [];
-          const normalized = [...new Set(assetMatches.map((m) => (m.startsWith('./') ? m : `.${m}`)))];
+          const assetMatches = html.match(/(?:\.?\/)?assets\/[^"'\s)]+/g) || [];
+          const normalized = [
+            ...new Set(
+              assetMatches.map((m) =>
+                m.startsWith('./') ? m : m.startsWith('/') ? `.${m}` : `./${m}`
+              )
+            ),
+          ];
           if (normalized.length > 0) {
             await cache.addAll(normalized).catch(() => {});
           }

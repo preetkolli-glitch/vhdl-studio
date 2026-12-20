@@ -35,6 +35,11 @@ const BUILTIN_LIBS = [
     desc: 'Legacy vector math allowing direct + / - / < on std_logic_vector and conv_integer().',
     example: "use ieee.std_logic_unsigned.all;",
   },
+  {
+    pkg: 'ieee.math_real.all',
+    desc: 'Real math constants and functions such as MATH_PI, sqrt(), sin(), cos(), log2(), ceil(), floor().',
+    example: "use ieee.math_real.all;\n-- constant pi : real := MATH_PI;",
+  },
 ];
 
 export const GuidancePanel: React.FC<GuidancePanelProps> = ({
@@ -173,22 +178,30 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
         <span style={{ color: '#9d9d9d', marginRight: 10 }}>
           Online Docs ({isOnline ? 'Connected' : 'Offline'}):
         </span>
-        <a
-          href="https://nandland.com/learn-vhdl/"
-          target="_blank"
-          rel="noreferrer"
-          style={{ color: isOnline ? '#569cd6' : '#6e7681', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', marginRight: 12 }}
-        >
-          Nandland <ExternalLink size={11} />
-        </a>
-        <a
-          href="https://ghdl.github.io/ghdl/"
-          target="_blank"
-          rel="noreferrer"
-          style={{ color: isOnline ? '#569cd6' : '#6e7681', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
-        >
-          GHDL Docs <ExternalLink size={11} />
-        </a>
+        {isOnline ? (
+          <>
+            <a
+              href="https://nandland.com/learn-vhdl/"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: '#569cd6', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', marginRight: 12 }}
+            >
+              Nandland <ExternalLink size={11} />
+            </a>
+            <a
+              href="https://ghdl.github.io/ghdl/"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: '#569cd6', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+            >
+              GHDL Docs <ExternalLink size={11} />
+            </a>
+          </>
+        ) : (
+          <span style={{ color: '#6e7681' }} title="Reconnect to the internet to open external documentation">
+            Nandland · GHDL Docs (unavailable offline)
+          </span>
+        )}
       </div>
     </div>
   );

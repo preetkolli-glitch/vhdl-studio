@@ -43,10 +43,15 @@ export interface CompileResult {
   guidance: CodingGuidance;
 }
 
+export interface CompileOptions {
+  skipSchematic?: boolean;
+}
+
 export function compileVhdl(
   source: string,
   preferredTopEntity?: string,
-  gateLevel = true
+  gateLevel = true,
+  options?: CompileOptions
 ): CompileResult {
   try {
     const { ast, diagnostics: parseDiags } = parseVhdl(source);
@@ -58,7 +63,16 @@ export function compileVhdl(
     const isPackageOnly = !design.topEntity && hasPackageUnit;
     const success = errorCount === 0 && (Boolean(design.topEntity) || isPackageOnly);
 
-    const schematic = extractSchematic(design, gateLevel);
+    const schematic: SchematicGraph = options?.skipSchematic
+      ? {
+          entityName: design.topEntity,
+          nodes: [],
+          edges: [],
+          width: 640,
+          height: 320,
+          isEmpty: true,
+        }
+      : extractSchematic(design, gateLevel);
     const truthTable =
       success && !isPackageOnly
         ? generateTruthTable(design)

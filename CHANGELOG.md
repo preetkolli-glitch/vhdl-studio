@@ -2,20 +2,26 @@
 
 All notable changes to **VHDL Studio** are documented in this file.
 
-## [1.0.0] - 2026-12-19
+## [1.0.0] - 2026-12-20
 
 ### Added
 - Custom VHDL-93/2008 lexer, recursive-descent parser, elaborator, evaluator, and event-driven simulator.
 - IEEE and standard library support (`std.standard`, `std.textio`, `ieee.std_logic_1164`, `ieee.numeric_std`, `ieee.std_logic_unsigned`, `ieee.std_logic_signed`, `ieee.std_logic_arith`, `ieee.math_real`).
-- Interactive SVG gate schematic view with orthogonal A* wire routing, fan-out tap highlights, animated active-high signal-flow pulses, double-tap free-move panning, and instant Gate Symbols / RTL Blocks switching.
-- Hardware I/O bar with switches, LEDs, clock pulse/auto-clock per port, virtualized timing waveform viewer with pinned label rail, and truth table generator (up to 8 input bits / 256 rows).
+- **Multi-tab independent workspaces** (`+` button above the code editor) preserving per-tab code, undo history, cursor, scroll position, live simulation state, waveform, truth table, and `localStorage` persistence.
+- **Vertically split right pane** so **Waveform** and **Truth Table** stay visible directly below the live **Schematic** with a draggable divider (while **Guide** slides out cleanly).
+- Interactive SVG gate schematic view with orthogonal A* wire routing, fan-out tap highlights, animated active-high signal-flow pulses, double-tap free-move panning, and Gate Symbols / RTL Blocks toggle.
+- Enhanced **Waveform viewer**: vertical scroll sync on the pinned label rail, truncation warning banner (`2,500` samples), continuous bus spans, `BIN`/`HEX`/`DEC` radix switcher, time-axis zoom, internal signal toggle, and **VCD export**.
+- Enhanced **Truth Table viewer**: memoized row checks, multi-bit `Z` coloring, keyboard row activation (`Enter`/`Space`), and **CSV export**.
+- Hardware I/O bar with switches, LEDs, clock pulse/auto-clock, `inout` drive/release (`Z`), and compact hex/binary input for wide (>8-bit) vectors.
 - CodeMirror 6 editor with syntax highlighting, search (`Ctrl+F`), beginner diagnostics with Quick Fixes, and click-only autocomplete (`Enter` inserts a newline; mouse click accepts).
+- Web-mode keyboard shortcuts (`F5` / `Ctrl+Enter`, `Ctrl+O`, `Ctrl+S`, `Ctrl+B`), pointer/touch-friendly accessible splitters (`double-click` to reset), and share-link safety (loads into a new tab).
 - 12 pre-built VHDL example circuits and a self-checking testbench.
-- Offline-first web build (`server.mjs` + service worker) and Windows Electron desktop app packaging (`npm run pack:win`) with NOT-gate icon.
-- Comprehensive Vitest suite (33 tests across 5 files covering compiler, simulator, edge cases, crash regressions, and audit fixes).
+- Offline-first web build (`server.mjs --open` + service worker update prompt + CSP headers) and Windows Electron desktop app packaging (`pack:win` and `pack:exe`) with NOT-gate icon.
+- Comprehensive Vitest suite (37 tests across 6 files, including all-preset compile/simulate/orthogonal-routing regression tests) and GitHub Actions CI.
 
 ### Fixed
 - Resolved parser infinite-loop renderer crashes when inserting autocomplete snippets in partial code.
 - Hardened simulation semantics: `BigInt` vector/time math, signed bit-string sign extension, signed `resize` MSB preservation, modulo wrapping on unsigned subtraction, `inout` port-map bridge resolution, delta cancellation of future events, inertial pulse rejection, `exit`/`next`/`return` in wait-based loops, and proper `to`/`downto` bounds preservation.
 - Hardened schematic extraction and router: strictly orthogonal routes with no diagonal stubs, dynamic per-layer spacing, 3-input `XNOR` handling, choice-matched 4:1 MUX expansion, and clocked `case` preserved as `D-FF`.
-- Hardened Electron lifecycle (single-instance lock, `will-navigate` guard, crash/unresponsive recovery, safe IPC file dialogs) and offline asset serving.
+- Fixed waveform pinned-rail vertical scroll desync, DOM scroll reset on tab/design change, silent simulator init failures, silent waveform truncation, redundant double `extractSchematic()` call during compile, unnecessary debounce reset when toggling `gateLevel`, delayed compile on New/Open `.vhd`, truth-table multi-bit `Z` styling, launcher browser race condition, and outdated AND-gate favicon / `#0b111b` theme color.
+- Hardened Electron lifecycle (`sandbox: true`, validated `saveVhd` result objects, confirmation dialog before unresponsive reload, production `file://` CSP headers).

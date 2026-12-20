@@ -61,7 +61,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
     );
   }
 
-  const inPorts = design.ports.filter((p) => p.mode === 'in');
+  const inPorts = design.ports.filter((p) => p.mode === 'in' || p.mode === 'inout');
   const outPorts = design.ports.filter((p) => p.mode === 'out' || p.mode === 'buffer' || p.mode === 'inout');
 
   return (
@@ -108,6 +108,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
 
         if (!port.isVector && port.type.scalarKind !== 'integer' && port.type.scalarKind !== 'real') {
           const isHigh = val === '1' || val === 'H';
+          const isZ = val.toUpperCase() === 'Z';
           return (
             <div key={port.name} className="io-chip">
               <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
@@ -115,10 +116,20 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
                 className={`switch-btn ${isHigh ? 'high' : ''}`}
                 disabled={!simulator}
                 onClick={() => onSetInput(port.name, isHigh ? '0' : '1')}
-                title={`Toggle input ${port.name}`}
+                title={`Toggle ${port.mode === 'inout' ? 'inout' : 'input'} ${port.name}`}
               >
                 {val}
               </button>
+              {port.mode === 'inout' && (
+                <button
+                  className={`btn btn-xs ${isZ ? 'btn-primary' : ''}`}
+                  disabled={!simulator}
+                  onClick={() => onSetInput(port.name, 'Z')}
+                  title={`Release inout port ${port.name} to high-Z`}
+                >
+                  Z
+                </button>
+              )}
               {isClock && (
                 <>
                   <button
@@ -177,6 +188,46 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
               <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num - 0.5))}>-</button>
               <span className="mono">{num}</span>
               <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num + 0.5))}>+</button>
+            </div>
+          );
+        }
+
+        if (port.width > 8) {
+          const hexWidth = Math.ceil(port.width / 4);
+          const hexDisplay = /^[01]+$/.test(val)
+            ? `0x${BigInt(`0b${val}`).toString(16).toUpperCase().padStart(hexWidth, '0')}`
+            : val;
+          return (
+            <div key={port.name} className="io-chip">
+              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name} ({port.width}b):</span>
+              <input
+                className="select-compact mono"
+                style={{ width: 92 }}
+                aria-label={`Value for ${port.name} (binary or 0x hex)`}
+                defaultValue={hexDisplay}
+                key={`${port.name}_${hexDisplay}`}
+                disabled={!simulator}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  const raw = e.currentTarget.value.trim();
+                  let bitsStr = '';
+                  if (/^0x[0-9a-f]+$/i.test(raw)) {
+                    bitsStr = BigInt(raw).toString(2).padStart(port.width, '0').slice(-port.width);
+                  } else if (/^[01]+$/.test(raw)) {
+                    bitsStr = raw.padStart(port.width, '0').slice(-port.width);
+                  }
+                  if (bitsStr) onSetInput(port.name, bitsStr);
+                }}
+                onBlur={(e) => {
+                  const raw = e.currentTarget.value.trim();
+                  if (/^0x[0-9a-f]+$/i.test(raw)) {
+                    onSetInput(port.name, BigInt(raw).toString(2).padStart(port.width, '0').slice(-port.width));
+                  } else if (/^[01]+$/.test(raw)) {
+                    onSetInput(port.name, raw.padStart(port.width, '0').slice(-port.width));
+                  }
+                }}
+                title="Enter 0x hex or binary value and press Enter"
+              />
             </div>
           );
         }

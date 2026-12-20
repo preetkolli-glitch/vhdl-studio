@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -32,7 +32,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
 
@@ -54,15 +54,31 @@ function createWindow() {
       const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
       if (fs.existsSync(distIndex)) {
         mainWindow.loadFile(distIndex);
+      } else {
+        mainWindow.loadURL('http://127.0.0.1:5173');
       }
     }
   });
 
-  let unresponsiveReloads = 0;
-  mainWindow.on('unresponsive', () => {
-    if (mainWindow && !mainWindow.isDestroyed() && unresponsiveReloads < 2) {
-      unresponsiveReloads++;
-      mainWindow.webContents.reloadIgnoringCache();
+  let unresponsivePromptOpen = false;
+  mainWindow.on('unresponsive', async () => {
+    if (unresponsivePromptOpen || !mainWindow || mainWindow.isDestroyed()) return;
+    unresponsivePromptOpen = true;
+    try {
+      const res = await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'VHDL Studio is busy',
+        message: 'The window stopped responding (for example, during a very heavy simulation).',
+        detail: 'You can keep waiting or reload the window. Recent edits are autosaved.',
+        buttons: ['Keep Waiting', 'Reload Window'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (res.response === 1 && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.reloadIgnoringCache();
+      }
+    } finally {
+      unresponsivePromptOpen = false;
     }
   });
 
@@ -175,24 +191,53 @@ ipcMain.handle('dialog:openVhd', async () => {
   }
 });
 
-ipcMain.handle('dialog:saveVhd', async (_evt, { defaultName, content }) => {
+ipcMain.handle('dialog:saveVhd', async (_evt, payload) => {
   try {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { ok: false, error: 'Main window unavailable.' };
+    }
+    if (!payload || typeof payload.content !== 'string') {
+      return { ok: false, error: 'Invalid file content.' };
+    }
+    const defaultName =
+      typeof payload.defaultName === 'string' && payload.defaultName.trim()
+        ? path.basename(payload.defaultName.trim())
+        : 'circuit.vhd';
     const res = await dialog.showSaveDialog(mainWindow, {
       title: 'Save VHDL Source File',
-      defaultPath: defaultName || 'circuit.vhd',
+      defaultPath: defaultName,
       filters: [{ name: 'VHDL Files', extensions: ['vhd', 'vhdl'] }],
     });
-    if (res.canceled || !res.filePath) return null;
-    fs.writeFileSync(res.filePath, content, 'utf8');
-    return res.filePath;
-  } catch {
-    return null;
+    if (res.canceled || !res.filePath) {
+      return { ok: false, canceled: true };
+    }
+    fs.writeFileSync(res.filePath, payload.content, 'utf8');
+    return { ok: true, filePath: res.filePath };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to write file.',
+    };
   }
 });
 
 app.whenReady().then(() => {
   if (!gotLock) return;
+  // Apply CSP only to packaged file:// loads so Vite dev-mode HMR keeps working
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (details.url.startsWith('file://')) {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'",
+          ],
+        },
+      });
+      return;
+    }
+    callback({ responseHeaders: details.responseHeaders });
+  });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

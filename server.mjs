@@ -1,11 +1,23 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, 'dist');
 const port = Number(process.env.PORT || 4173);
+const shouldOpenBrowser = process.argv.includes('--open');
+
+function openDefaultBrowser(url) {
+  if (process.platform === 'win32') {
+    execFile('cmd.exe', ['/c', 'start', '', url], () => {});
+  } else if (process.platform === 'darwin') {
+    execFile('open', [url], () => {});
+  } else {
+    execFile('xdg-open', [url], () => {});
+  }
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -87,7 +99,14 @@ const server = http.createServer((req, res) => {
       res.end('Server Error');
       return;
     }
-    res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': cacheControl,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'",
+    });
     if (req.method === 'HEAD') {
       res.end();
     } else {
@@ -102,5 +121,9 @@ server.on('error', (err) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`VHDL Studio running offline at http://127.0.0.1:${port}`);
+  const url = `http://127.0.0.1:${port}`;
+  console.log(`VHDL Studio running offline at ${url}`);
+  if (shouldOpenBrowser) {
+    openDefaultBrowser(url);
+  }
 });
