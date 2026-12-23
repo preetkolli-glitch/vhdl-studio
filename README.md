@@ -12,7 +12,7 @@ No coding tools or setup commands needed — just download the file for your dev
 | --- | --- | --- | --- |
 | **Windows** | **Installer (Recommended)** | [VHDL-Studio-Setup-1.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-Setup-1.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
 | **Windows** | **Portable (No Install)** | [VHDL-Studio-1.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0-Portable.exe) | Runs directly from any folder or USB drive |
-| **Android** | **Mobile App (APK)** | [VHDL-Studio-1.0.0.apk](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0.apk) | Lightweight offline phone app (~286 KB, Android 7.0+) |
+| **Android** | **Mobile App (APK)** | [VHDL-Studio-1.0.0.apk](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0.apk) | Lightweight offline phone app (~294 KB, Android 7.0+) |
 
 You can also browse all downloads on the [v1.0.0 Releases page](https://github.com/preetkolli-glitch/vhdl-studio/releases/tag/v1.0.0).
 
@@ -29,9 +29,11 @@ You can also browse all downloads on the [v1.0.0 Releases page](https://github.c
 
 ### Mobile App Highlights (Android)
 
-- **Code-only typing view** so you can focus on writing VHDL on a phone screen, with a quick-symbol bar (`<=`, `:=`, `=>`, `'0'`, `'1'`, `;`, `()`, `--`, `Tab`, `Undo`/`Redo`) pinned above the keyboard.
-- **One-tap Compile button**: opens the live **Schematic** right away when clean (with drag, pinch-to-zoom, double-tap fit, switches, LEDs, Waveform, and Truth Table), or jumps straight to an **Errors** list with exact line numbers — tap any error to jump back to that line.
-- **Snappy & offline**: ~286 KB APK built directly with Android SDK Tools, multi-tab independent circuits, font size & word-wrap controls, haptic feedback, keep-screen-on toggle, native Android Open/Save/Share, and the same NOT-gate icon.
+- **Focused 4-screen mobile EDA layout**: **Projects** (open tabs + searchable 12 examples + IEEE reference) · **Editor** (full-bleed code with top-bar **Compile** button — nothing floating over code) · **Problems** (filterable `All` / `Err` / `Warn` list + share log) · **Schematic** (gates, waveform, truth table).
+- **Tight compile & debug loop**: top-right **Compile** button with persistent status chip (`Ready` / `N err`); tapping any error jumps straight to that line with an inline `Prev / Next / Fix` error stepper bar.
+- **Built for thumbs**: two-mode keyboard bar (**Symbols** `<=`, `:=`, `=>`, `'0'`, `'1'`, `;`, `()`, `--`, `Tab` and **Snippets** `entity`, `arch`, `process`, `when`, `case`, `clk edge`), compact **Command Palette**, font zoom, word wrap, and keep-screen-on toggle.
+- **Schematic reading aids**: drag, 2-finger pinch-to-zoom, double-tap fit, **corner minimap**, **hierarchy breadcrumb**, **signal/gate search & path highlighting**, native **Landscape Lock**, collapsible I/O dock, and **PNG / SVG / VCD / CSV** export via native Android Save/Share.
+- **Snappy & offline**: ~294 KB APK built directly with Android SDK Tools, multi-tab independent circuits, haptics, hardware Back support, and the same NOT-gate icon.
 
 ---
 

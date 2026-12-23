@@ -3,12 +3,14 @@ package com.vhdlstudio.mobile;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
@@ -40,7 +42,7 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE_FILE = 1002;
 
     private WebView webView;
-    private String pendingSaveContent;
+    private byte[] pendingSaveBytes;
     private OnBackInvokedCallback backCallback;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -49,8 +51,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
-        window.setStatusBarColor(Color.parseColor("#1e1e1e"));
-        window.setNavigationBarColor(Color.parseColor("#1e1e1e"));
+        window.setStatusBarColor(Color.parseColor("#161618"));
+        window.setNavigationBarColor(Color.parseColor("#161618"));
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#1e1e1e"));
@@ -125,7 +127,6 @@ public class MainActivity extends Activity {
                 ? "index.html"
                 : rawPath.replaceAll("^/+", "");
 
-        // Block path traversal attempts
         if (path.contains("..") || path.contains("\\") || path.indexOf('\0') >= 0) {
             return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, null);
         }
@@ -211,7 +212,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             if (requestCode == REQ_SAVE_FILE) {
-                pendingSaveContent = null;
+                pendingSaveBytes = null;
             }
             return;
         }
@@ -235,15 +236,15 @@ public class MainActivity extends Activity {
                 notifySaveResult(false, "Could not open file");
             }
         } else if (requestCode == REQ_SAVE_FILE) {
-            String content = pendingSaveContent;
-            pendingSaveContent = null;
-            if (content == null) return;
+            byte[] bytes = pendingSaveBytes;
+            pendingSaveBytes = null;
+            if (bytes == null) return;
             try (OutputStream os = getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
                     notifySaveResult(false, "Save failed");
                     return;
                 }
-                os.write(content.getBytes(StandardCharsets.UTF_8));
+                os.write(bytes);
                 os.flush();
                 notifySaveResult(true, "Saved " + queryDisplayName(uri));
             } catch (Exception e) {
@@ -340,16 +341,33 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void saveFile(String defaultName, String mimeType, String content) {
-            pendingSaveContent = content == null ? "" : content;
+            byte[] data = (content == null ? "" : content).getBytes(StandardCharsets.UTF_8);
+            launchSaveDialog(defaultName, mimeType, data);
+        }
+
+        @JavascriptInterface
+        public void saveBase64File(String defaultName, String mimeType, String base64Data) {
+            byte[] data;
+            try {
+                data = Base64.decode(base64Data == null ? "" : base64Data, Base64.DEFAULT);
+            } catch (Exception e) {
+                notifySaveResult(false, "Export failed");
+                return;
+            }
+            launchSaveDialog(defaultName, mimeType, data);
+        }
+
+        private void launchSaveDialog(String defaultName, String mimeType, byte[] data) {
+            pendingSaveBytes = data;
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType(mimeType == null || mimeType.isEmpty() ? "text/plain" : mimeType);
-                intent.putExtra(Intent.EXTRA_TITLE, defaultName == null ? "circuit.vhd" : defaultName);
+                intent.setType(mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType);
+                intent.putExtra(Intent.EXTRA_TITLE, defaultName == null ? "export" : defaultName);
                 try {
                     startActivityForResult(intent, REQ_SAVE_FILE);
                 } catch (Exception e) {
-                    pendingSaveContent = null;
+                    pendingSaveBytes = null;
                     notifySaveResult(false, "Save dialog unavailable");
                 }
             });
@@ -362,6 +380,19 @@ public class MainActivity extends Activity {
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 } else {
                     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setOrientationMode(String mode) {
+            runOnUiThread(() -> {
+                if ("landscape".equals(mode)) {
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                } else if ("portrait".equals(mode)) {
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                } else {
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
             });
         }

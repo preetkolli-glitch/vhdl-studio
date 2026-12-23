@@ -12,6 +12,10 @@ interface SchematicViewProps {
   onToggleGateLevel: () => void;
   onToggleInput: (portName: string) => void;
   touchPanDefault?: boolean;
+  highlightQuery?: string;
+  showMinimap?: boolean;
+  svgRef?: React.MutableRefObject<SVGSVGElement | null>;
+  hideToolbar?: boolean;
 }
 
 function getPinPos(node: SchematicNode, pin: SchematicPin): { x: number; y: number } {
@@ -245,8 +249,13 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   onToggleGateLevel,
   onToggleInput,
   touchPanDefault = false,
+  highlightQuery = '',
+  showMinimap = false,
+  svgRef,
+  hideToolbar = false,
 }) => {
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>({ w: 360, h: 360 });
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [moveMode, setMoveMode] = useState<boolean>(touchPanDefault);
@@ -307,8 +316,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
     const el = canvasRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
+      setCanvasSize({ w: el.clientWidth || 360, h: el.clientHeight || 360 });
       setPan((cur) => clampPan(cur.x, cur.y, zoom));
     });
+    setCanvasSize({ w: el.clientWidth || 360, h: el.clientHeight || 360 });
     ro.observe(el);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -496,8 +507,39 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   // Deduplicate tap highlight circles per unique tap coordinate
   const renderedTapKeys = new Set<string>();
 
+  // Signal / module search highlighting (pin-to-pin trace aid on small screens)
+  const queryNorm = highlightQuery.trim().toLowerCase();
+  const hasHighlight = queryNorm.length > 0;
+  const matchedNodeIds = new Set<string>();
+  const matchedEdgeIds = new Set<string>();
+  if (hasHighlight) {
+    for (const n of graph.nodes) {
+      const hay = `${n.label} ${n.sublabel ?? ''} ${n.kind} ${n.signalId ?? ''} ${n.inputs.map((p) => p.label).join(' ')} ${n.outputs.map((p) => p.label).join(' ')}`.toLowerCase();
+      if (hay.includes(queryNorm)) matchedNodeIds.add(n.id);
+    }
+    for (const e of graph.edges) {
+      const ehay = `${e.label ?? ''} ${e.signalId ?? ''}`.toLowerCase();
+      if (ehay.includes(queryNorm) || matchedNodeIds.has(e.fromNode) || matchedNodeIds.has(e.toNode)) {
+        matchedEdgeIds.add(e.id);
+        matchedNodeIds.add(e.fromNode);
+        matchedNodeIds.add(e.toNode);
+      }
+    }
+  }
+
+  const handleMinimapClick = (e: React.PointerEvent<SVGSVGElement>) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const gw = Math.max(1, graph.width);
+    const gh = Math.max(1, graph.height);
+    const worldX = ((e.clientX - rect.left) / rect.width) * gw;
+    const worldY = ((e.clientY - rect.top) / rect.height) * gh;
+    setPan(clampPan(canvasSize.w / 2 - worldX * zoom, canvasSize.h / 2 - worldY * zoom, zoom));
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#1e1e1e' }}>
+      {!hideToolbar && (
       <div
         style={{
           display: 'flex',
@@ -560,6 +602,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
           </button>
         </div>
       </div>
+      )}
 
       <div
         ref={canvasRef}
@@ -579,6 +622,9 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
         }}
       >
         <svg
+          ref={(el) => {
+            if (svgRef) svgRef.current = el;
+          }}
           width="100%"
           height="100%"
           style={{
@@ -615,12 +661,18 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
               const labelY = isBottomPin ? toPinPos.y + 13 : toPinPos.y - 6;
 
               return (
-                <g key={edge.id}>
+                <g key={edge.id} opacity={hasHighlight && !matchedEdgeIds.has(edge.id) ? 0.16 : 1}>
                   <path
                     d={d}
                     fill="none"
-                    stroke={style.stroke}
-                    strokeWidth={edge.widthBits && edge.widthBits > 1 ? 2.8 : 1.9}
+                    stroke={hasHighlight && matchedEdgeIds.has(edge.id) ? '#4fc1ff' : style.stroke}
+                    strokeWidth={
+                      hasHighlight && matchedEdgeIds.has(edge.id)
+                        ? 2.8
+                        : edge.widthBits && edge.widthBits > 1
+                        ? 2.8
+                        : 1.9
+                    }
                     strokeDasharray={style.dash}
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -670,6 +722,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
 
             {/* Gate, Port & Component Nodes */}
             {graph.nodes.map((node) => {
+              const nodeOpacity = hasHighlight && !matchedNodeIds.has(node.id) ? 0.18 : 1;
+              return (
+                <g key={`wrap_${node.id}`} opacity={nodeOpacity}>
+                  {(() => {
               if (node.kind === 'input_port') {
                 const val = liveProbes.sigVals.get(node.id) ?? '0';
                 const up = val.toUpperCase();
@@ -885,9 +941,53 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                   })}
                 </g>
               );
+                  })()}
+                </g>
+              );
             })}
           </g>
         </svg>
+        {showMinimap && graph.nodes.length > 0 && graph.width > 0 && graph.height > 0 && (
+          <svg
+            onPointerDown={handleMinimapClick}
+            viewBox={`0 0 ${graph.width} ${graph.height}`}
+            style={{
+              position: 'absolute',
+              right: 8,
+              bottom: 8,
+              width: 92,
+              height: 62,
+              background: 'rgba(22, 22, 24, 0.9)',
+              border: '1px solid #3c3c42',
+              borderRadius: 4,
+              cursor: 'pointer',
+              touchAction: 'none',
+            }}
+            aria-label="Schematic minimap"
+          >
+            {graph.nodes.map((n) => (
+              <rect
+                key={`mm_${n.id}`}
+                x={n.x}
+                y={n.y}
+                width={Math.max(12, n.width)}
+                height={Math.max(8, n.height)}
+                fill={hasHighlight && matchedNodeIds.has(n.id) ? '#4fc1ff' : '#52525b'}
+                rx={2}
+              />
+            ))}
+            <rect
+              x={-pan.x / zoom}
+              y={-pan.y / zoom}
+              width={canvasSize.w / zoom}
+              height={canvasSize.h / zoom}
+              fill="rgba(0, 122, 204, 0.14)"
+              stroke="#4fc1ff"
+              strokeWidth={Math.max(4, graph.width / 80)}
+              rx={2}
+            />
+          </svg>
+        )}
       </div>
     </div>
   );
