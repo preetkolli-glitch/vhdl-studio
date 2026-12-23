@@ -4,26 +4,34 @@ A simple, offline-ready desktop app for writing VHDL, compiling it with clear er
 
 ---
 
-## Download & Install (Windows)
+## Download & Install (Windows & Android)
 
-No coding tools or setup commands needed — just download the `.exe` and open it.
+No coding tools or setup commands needed — just download the file for your device and open it.
 
-| Option | Download | For use|
-| --- | --- | --- |
-| **Installer (Recommended)** | [VHDL-Studio-Setup-1.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-Setup-1.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
-| **Portable (No Install)** | [VHDL-Studio-1.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0-Portable.exe) | Runs directly from any folder or USB drive |
+| Platform | Option | Download | For use |
+| --- | --- | --- | --- |
+| **Windows** | **Installer (Recommended)** | [VHDL-Studio-Setup-1.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-Setup-1.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
+| **Windows** | **Portable (No Install)** | [VHDL-Studio-1.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0-Portable.exe) | Runs directly from any folder or USB drive |
+| **Android** | **Mobile App (APK)** | [VHDL-Studio-1.0.0.apk](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0.apk) | Lightweight offline phone app (~286 KB, Android 7.0+) |
 
 You can also browse all downloads on the [v1.0.0 Releases page](https://github.com/preetkolli-glitch/vhdl-studio/releases/tag/v1.0.0).
 
 ### 3-Step Setup
 
 1. Click one of the download links above.
-2. Double-click the downloaded `.exe` file.
-   - **Installer:** Follow the prompts to pick a folder and create a shortcut, then open **VHDL Studio** from your Desktop or Start Menu.
-   - **Portable:** It launches right away — nothing gets installed.
-3. Pick an example circuit from the left panel and click **Compile** (or press `F5`).
+2. Open the downloaded file.
+   - **Windows Installer:** Follow the prompts to pick a folder and create a shortcut, then open **VHDL Studio** from your Desktop or Start Menu.
+   - **Windows Portable:** Launches right away — nothing gets installed.
+   - **Android APK:** Tap the downloaded `.apk` to install (if prompted, allow *Install unknown apps* for your browser/files app), then open **VHDL Studio** from your home screen.
+3. Pick an example circuit from the menu and tap **Compile** (or press `F5` on PC).
 
-> **Windows SmartScreen Note:** Because this app is unsigned, Windows may show *"Windows protected your PC"* on the first launch. Click **More info**, then click **Run anyway**.
+> **Install Note:** Because the builds are unsigned, Windows may show *"Windows protected your PC"* (**More info** → **Run anyway**), and Android may ask to allow installing from your browser or Play Protect scan.
+
+### Mobile App Highlights (Android)
+
+- **Code-only typing view** so you can focus on writing VHDL on a phone screen, with a quick-symbol bar (`<=`, `:=`, `=>`, `'0'`, `'1'`, `;`, `()`, `--`, `Tab`, `Undo`/`Redo`) pinned above the keyboard.
+- **One-tap Compile button**: opens the live **Schematic** right away when clean (with drag, pinch-to-zoom, double-tap fit, switches, LEDs, Waveform, and Truth Table), or jumps straight to an **Errors** list with exact line numbers — tap any error to jump back to that line.
+- **Snappy & offline**: ~286 KB APK built directly with Android SDK Tools, multi-tab independent circuits, font size & word-wrap controls, haptic feedback, keep-screen-on toggle, native Android Open/Save/Share, and the same NOT-gate icon.
 
 ---
 
@@ -75,21 +83,23 @@ npm start          # Serve the offline web app at http://127.0.0.1:4173
 npm test           # Run Vitest suite (37 tests across 6 files)
 ```
 
-### Build Windows Desktop App
+### Build Windows Desktop App & Android APK
 
 ```bash
 npm run desktop    # Build and launch Electron in place
 npm run pack:win   # Build unpacked app into release/win-unpacked/
 npm run pack:exe   # Build Setup installer and Portable .exe into release/
+npm run pack:apk   # Build signed Android APK into release/ (requires JDK + Android SDK)
 ```
 
 ### Project Structure
 
 ```text
 vhdl-studio/
+├── android/           # Lightweight native Android SDK WebView wrapper & adaptive NOT-gate icon
 ├── electron/          # Electron main process and preload IPC bridge
 ├── public/            # Offline service worker and web app manifest
-├── scripts/           # NOT-gate app icon generator
+├── scripts/           # NOT-gate icon generator & pure Android SDK APK builder
 ├── src/
 │   ├── compiler/      # Lexer, AST, parser, IEEE libs, elaborator, evaluator, simulator, schematic, router
 │   ├── components/    # CodeEditor, SchematicView, WaveformView, TruthTableView, HardwareLabBar, GuidancePanel

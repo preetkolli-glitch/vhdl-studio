@@ -1,10 +1,10 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import { autocompletion, closeBrackets, closeBracketsKeymap, closeCompletion, startCompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands';
 import { bracketMatching, defaultHighlightStyle, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { Diagnostic } from '../compiler/types';
@@ -12,7 +12,10 @@ import { createVhdlLinter, vhdlCompletions, vhdlLanguage } from '../editor/vhdlL
 
 export interface CodeEditorHandle {
   focusLine: (line: number, col?: number) => void;
-  insertText: (snippet: string) => void;
+  insertText: (snippet: string, cursorBackOffset?: number) => void;
+  undo: () => void;
+  redo: () => void;
+  focus: () => void;
   resetDoc: (docKey: string, nextValue: string) => void;
   removeDoc: (docKey: string) => void;
 }
@@ -23,6 +26,9 @@ interface CodeEditorProps {
   onChange: (next: string) => void;
   diagnostics: Diagnostic[];
   onApplyFix: (fix: NonNullable<Diagnostic['fix']>) => void;
+  fontSize?: number;
+  lineWrap?: boolean;
+  mobileMode?: boolean;
 }
 
 // Simple, clean syntax colors: light purple libraries, bright blue core keywords
@@ -48,10 +54,11 @@ const vscodeDarkTheme = EditorView.theme(
     },
     '.cm-scroller': {
       overflow: 'auto',
+      WebkitOverflowScrolling: 'touch',
     },
     '.cm-content': {
       caretColor: '#aeafad',
-      padding: '8px 0',
+      padding: '8px 0 64px 0',
       fontFamily: 'var(--font-mono)',
       fontVariantLigatures: 'none',
     },
@@ -88,8 +95,18 @@ const vscodeDarkTheme = EditorView.theme(
   { dark: true }
 );
 
+function buildFontTheme(fontSize?: number) {
+  return fontSize
+    ? EditorView.theme({
+        '&': { fontSize: `${fontSize}px` },
+        '.cm-content': { fontSize: `${fontSize}px`, lineHeight: '1.52' },
+        '.cm-gutters': { fontSize: `${Math.max(10, fontSize - 1.5)}px` },
+      })
+    : [];
+}
+
 export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
-  ({ docKey, value, onChange, diagnostics, onApplyFix }, ref) => {
+  ({ docKey, value, onChange, diagnostics, onApplyFix, fontSize, lineWrap = false, mobileMode = false }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const viewRef = useRef<EditorView | null>(null);
     const stateCacheRef = useRef<Map<string, EditorState>>(new Map());
@@ -97,10 +114,16 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
     const diagsRef = useRef<Diagnostic[]>(diagnostics);
     const fixRef = useRef(onApplyFix);
     const onChangeRef = useRef(onChange);
+    const fontCompartmentRef = useRef(new Compartment());
+    const wrapCompartmentRef = useRef(new Compartment());
+    const fontSizeRef = useRef(fontSize);
+    const lineWrapRef = useRef(lineWrap);
 
     diagsRef.current = diagnostics;
     fixRef.current = onApplyFix;
     onChangeRef.current = onChange;
+    fontSizeRef.current = fontSize;
+    lineWrapRef.current = lineWrap;
 
     const createEditorState = (doc: string) =>
       EditorState.create({
@@ -116,7 +139,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
           vhdlLanguage,
           syntaxHighlighting(vhdlHighlight),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-          // Click-only autocomplete: Enter always inserts a newline; mouse click accepts a suggestion
+          // Click-only autocomplete: Enter always inserts a newline; mouse click / tap accepts a suggestion
           autocompletion({
             override: [vhdlCompletions],
             defaultKeymap: false,
@@ -128,6 +151,16 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
             (fix) => fixRef.current(fix)
           ),
           vscodeDarkTheme,
+          fontCompartmentRef.current.of(buildFontTheme(fontSizeRef.current)),
+          wrapCompartmentRef.current.of(lineWrapRef.current ? EditorView.lineWrapping : []),
+          mobileMode
+            ? EditorView.contentAttributes.of({
+                autocapitalize: 'off',
+                autocorrect: 'off',
+                spellcheck: 'false',
+                autocomplete: 'off',
+              })
+            : [],
           keymap.of([
             { key: 'Ctrl-Space', run: startCompletion },
             { key: 'Escape', run: closeCompletion },
@@ -158,15 +191,32 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
         });
         view.focus();
       },
-      insertText: (snippet: string) => {
+      insertText: (snippet: string, cursorBackOffset = 0) => {
         const view = viewRef.current;
         if (!view) return;
         const sel = view.state.selection.main;
+        const anchor = Math.max(sel.from, sel.from + snippet.length - cursorBackOffset);
         view.dispatch({
           changes: { from: sel.from, to: sel.to, insert: snippet },
-          selection: { anchor: sel.from + snippet.length },
+          selection: { anchor },
+          effects: EditorView.scrollIntoView(anchor),
         });
         view.focus();
+      },
+      undo: () => {
+        const view = viewRef.current;
+        if (!view) return;
+        undo(view);
+        view.focus();
+      },
+      redo: () => {
+        const view = viewRef.current;
+        if (!view) return;
+        redo(view);
+        view.focus();
+      },
+      focus: () => {
+        viewRef.current?.focus();
       },
       resetDoc: (targetKey: string, nextValue: string) => {
         const fresh = createEditorState(nextValue);
@@ -199,6 +249,23 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Live-update fontSize and lineWrap without losing undo history
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch({
+        effects: fontCompartmentRef.current.reconfigure(buildFontTheme(fontSize)),
+      });
+    }, [fontSize]);
+
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch({
+        effects: wrapCompartmentRef.current.reconfigure(lineWrap ? EditorView.lineWrapping : []),
+      });
+    }, [lineWrap]);
+
     // Switch EditorState cleanly per tab (preserving cursor, scroll, and undo history per tab)
     useEffect(() => {
       const view = viewRef.current;
@@ -213,6 +280,12 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
           stateCacheRef.current.set(docKey, nextState);
         }
         view.setState(nextState);
+        view.dispatch({
+          effects: [
+            fontCompartmentRef.current.reconfigure(buildFontTheme(fontSizeRef.current)),
+            wrapCompartmentRef.current.reconfigure(lineWrapRef.current ? EditorView.lineWrapping : []),
+          ],
+        });
         return;
       }
 

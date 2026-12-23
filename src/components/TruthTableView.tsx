@@ -58,11 +58,17 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
         ].join(',')
       ),
     ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const content = lines.join('\n');
+    const filename = `${entityName || 'circuit'}_truth_table.csv`;
+    if (window.vhdlAndroid?.saveFile) {
+      window.vhdlAndroid.saveFile(filename, 'text/csv', content);
+      return;
+    }
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${entityName || 'circuit'}_truth_table.csv`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -94,9 +100,9 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
           flexShrink: 0,
         }}
       >
-        <span>Click or press Enter on any row to apply inputs to the live diagram.</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="mono">{truthTable.rows.length} rows</span>
+        <span>Tap any row to apply inputs.</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <span className="mono" style={{ whiteSpace: 'nowrap' }}>{truthTable.rows.length} rows</span>
           <button
             className="btn btn-xs"
             onClick={handleExportCsv}

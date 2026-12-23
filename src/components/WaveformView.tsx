@@ -173,11 +173,17 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
         lines.push(info.isVector ? `${v} ${code}` : `${v}${code}`);
       }
     }
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const content = lines.join('\n');
+    const filename = `${design.topEntity || 'circuit'}.vcd`;
+    if (window.vhdlAndroid?.saveFile) {
+      window.vhdlAndroid.saveFile(filename, 'text/plain', content);
+      return;
+    }
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${design.topEntity || 'circuit'}.vcd`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

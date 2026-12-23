@@ -17,6 +17,7 @@ All notable changes to **VHDL Studio** are documented in this file.
 - Web-mode keyboard shortcuts (`F5` / `Ctrl+Enter`, `Ctrl+O`, `Ctrl+S`, `Ctrl+B`), pointer/touch-friendly accessible splitters (`double-click` to reset), and share-link safety (loads into a new tab).
 - 12 pre-built VHDL example circuits and a self-checking testbench.
 - Offline-first web build (`server.mjs --open` + service worker update prompt + CSP headers) and Windows Electron desktop app packaging (`pack:win` and `pack:exe`) with NOT-gate icon.
+- **Lightweight Android APK** (`pack:apk`, ~286 KB, Android 7.0+ / API 24–34) built directly with Android SDK Tools (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`): phone-first code-only typing view, VHDL quick-symbol keyboard accessory bar, floating **Compile** button switching straight to live **Schematic** (with pinch-to-zoom & drag) or **Errors** with exact line-number jump, native Android Open/Save/Share, haptics, keep-screen-on toggle, hardware back navigation, and matching NOT-gate adaptive icon.
 - Comprehensive Vitest suite (37 tests across 6 files, including all-preset compile/simulate/orthogonal-routing regression tests) and GitHub Actions CI.
 
 ### Fixed

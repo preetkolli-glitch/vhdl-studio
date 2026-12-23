@@ -20,6 +20,7 @@
     "desktop": "npm run build && electron .",
     "pack:win": "npm run build && node scripts/generate-icon.mjs && electron-builder --win dir",
     "pack:exe": "npm run build && node scripts/generate-icon.mjs && electron-builder --win nsis portable",
+    "pack:apk": "npm run build && node scripts/build-apk.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

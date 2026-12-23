@@ -11,6 +11,7 @@ interface SchematicViewProps {
   gateLevel: boolean;
   onToggleGateLevel: () => void;
   onToggleInput: (portName: string) => void;
+  touchPanDefault?: boolean;
 }
 
 function getPinPos(node: SchematicNode, pin: SchematicPin): { x: number; y: number } {
@@ -243,14 +244,17 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   gateLevel,
   onToggleGateLevel,
   onToggleInput,
+  touchPanDefault = false,
 }) => {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [moveMode, setMoveMode] = useState<boolean>(false);
+  const [moveMode, setMoveMode] = useState<boolean>(touchPanDefault);
   const [isDraggingCanvas, setIsDraggingCanvas] = useState<boolean>(false);
 
   const lastTapRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; zoom: number; midX: number; midY: number } | null>(null);
   const dragOriginRef = useRef<{
     pointerId: number;
     ptrX: number;
@@ -286,7 +290,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
     const availH = Math.max(200, el.clientHeight - 24);
     const scaleX = availW / graph.width;
     const scaleY = availH / graph.height;
-    const fit = Math.max(0.3, Math.min(1, Number(Math.min(scaleX, scaleY).toFixed(2))));
+    const fit = Math.max(0.2, Math.min(1, Number(Math.min(scaleX, scaleY).toFixed(2))));
     const centeredX = Math.max(0, Math.round((el.clientWidth - graph.width * fit) / 2));
     const centeredY = Math.max(0, Math.round((el.clientHeight - graph.height * fit) / 2));
     setZoom(fit);
@@ -318,7 +322,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
 
   const zoomAt = (nextZoomRaw: number, anchorX?: number, anchorY?: number) => {
     const el = canvasRef.current;
-    const nextZoom = Math.max(0.3, Math.min(2.2, Number(nextZoomRaw.toFixed(2))));
+    const nextZoom = Math.max(0.2, Math.min(2.4, Number(nextZoomRaw.toFixed(2))));
     const ax = anchorX ?? (el ? el.clientWidth / 2 : 200);
     const ay = anchorY ?? (el ? el.clientHeight / 2 : 160);
     setPan((prevPan) => {
@@ -340,7 +344,22 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointersRef.current.size === 2) {
+      const pts = [...activePointersRef.current.values()];
+      const rect = e.currentTarget.getBoundingClientRect();
+      pinchStartRef.current = {
+        dist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+        zoom,
+        midX: (pts[0].x + pts[1].x) / 2 - rect.left,
+        midY: (pts[0].y + pts[1].y) / 2 - rect.top,
+      };
+      dragOriginRef.current = null;
+      return;
+    }
+
     const now = performance.now();
     const prev = lastTapRef.current;
     const dist = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
@@ -349,7 +368,13 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
 
     let effectiveMove = moveMode;
     if (isDoubleTapStart) {
-      // Allow double-tap to toggle Move Mode BOTH on and off (including on touch devices)
+      // On mobile (touchPanDefault), double-tap re-fits neatly; on desktop it toggles Move Mode
+      if (touchPanDefault) {
+        fitToContainer();
+        suppressNextDblClickRef.current = true;
+        lastTapRef.current = { time: 0, x: 0, y: 0 };
+        return;
+      }
       effectiveMove = !moveMode;
       setMoveMode(effectiveMove);
       suppressNextDblClickRef.current = true;
@@ -371,6 +396,17 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = [...activePointersRef.current.values()];
+      const curDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const scale = curDist / pinchStartRef.current.dist;
+      zoomAt(pinchStartRef.current.zoom * scale, pinchStartRef.current.midX, pinchStartRef.current.midY);
+      return;
+    }
+
     const drag = dragOriginRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     const dx = e.clientX - drag.ptrX;
@@ -391,6 +427,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
     const drag = dragOriginRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -480,19 +520,25 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#7b848f', display: 'inline-block' }} />
             0
           </span>
-          <span style={{ fontSize: 10.5, color: moveMode ? '#4fc1ff' : '#858585' }}>
-            {moveMode ? 'Move Mode active — drag anywhere (double-tap to lock)' : 'Double-tap diagram to move freely'}
+          <span style={{ fontSize: 10.5, color: moveMode ? '#4fc1ff' : '#858585', whiteSpace: 'nowrap' }}>
+            {touchPanDefault
+              ? 'Drag · Pinch'
+              : moveMode
+              ? 'Move Mode active — drag anywhere (double-tap to lock)'
+              : 'Double-tap diagram to move freely'}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <button
-            className={`btn btn-xs ${moveMode ? 'btn-primary' : ''}`}
-            onClick={() => setMoveMode((m) => !m)}
-            title="Toggle diagram free-move mode (or double-tap diagram)"
-          >
-            <Move size={11} /> {moveMode ? 'Moving' : 'Move'}
-          </button>
+          {!touchPanDefault && (
+            <button
+              className={`btn btn-xs ${moveMode ? 'btn-primary' : ''}`}
+              onClick={() => setMoveMode((m) => !m)}
+              title="Toggle diagram free-move mode (or double-tap diagram)"
+            >
+              <Move size={11} /> {moveMode ? 'Moving' : 'Move'}
+            </button>
+          )}
           <button
             className="btn btn-xs"
             onClick={onToggleGateLevel}

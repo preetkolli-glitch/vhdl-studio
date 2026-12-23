@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Adaptive icon safe zone centered NOT gate (matches desktop app icon) -->
+    <path
+        android:pathData="M56,128 L88,128 M178,128 L200,128"
+        android:strokeColor="#d4d4d4"
+        android:strokeLineCap="round"
+        android:strokeWidth="12" />
+    <path
+        android:fillColor="#2d2d30"
+        android:pathData="M88,82 L156,128 L88,174 Z"
+        android:strokeColor="#e6e6e6"
+        android:strokeLineJoin="round"
+        android:strokeWidth="11" />
+    <path
+        android:fillColor="#1e1e1e"
+        android:pathData="M167,117 A11,11 0 1,1 166.99,117 Z"
+        android:strokeColor="#e6e6e6"
+        android:strokeWidth="10" />
+</vector>

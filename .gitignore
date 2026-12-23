@@ -4,6 +4,11 @@ node_modules/
 # Build & packaged outputs
 dist/
 release/
+android/build/
+android/assets/www/
+android/res/mipmap-*/ic_launcher*.png
+*.apk
+*.idsig
 build/icon.ico
 build/icon.png
 

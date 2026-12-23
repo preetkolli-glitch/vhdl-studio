@@ -25,10 +25,12 @@ import { CodeEditor, CodeEditorHandle } from './components/CodeEditor';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GuidancePanel } from './components/GuidancePanel';
 import { HardwareLabBar } from './components/HardwareLabBar';
+import { MobileApp } from './components/MobileApp';
 import { SchematicView } from './components/SchematicView';
 import { TruthTableView } from './components/TruthTableView';
 import { WaveformView } from './components/WaveformView';
 import { VHDL_EXAMPLES } from './examples/presets';
+import { isAndroidApp } from './types/android';
 
 type BottomTool = 'waveform' | 'truth' | null;
 
@@ -274,6 +276,9 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [isMobileLayout, setIsMobileLayout] = useState<boolean>(
+    typeof window !== 'undefined' ? isAndroidApp() || window.innerWidth <= 820 : false
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [swUpdateAvailable, setSwUpdateAvailable] = useState<boolean>(false);
 
@@ -380,13 +385,16 @@ export function App() {
     const onUp = () => setIsOnline(true);
     const onDown = () => setIsOnline(false);
     const onSwUpdate = () => setSwUpdateAvailable(true);
+    const onViewportResize = () => setIsMobileLayout(isAndroidApp() || window.innerWidth <= 820);
     window.addEventListener('online', onUp);
     window.addEventListener('offline', onDown);
     window.addEventListener('vhdl-sw-update', onSwUpdate);
+    window.addEventListener('resize', onViewportResize);
     return () => {
       window.removeEventListener('online', onUp);
       window.removeEventListener('offline', onDown);
       window.removeEventListener('vhdl-sw-update', onSwUpdate);
+      window.removeEventListener('resize', onViewportResize);
     };
   }, []);
 
@@ -873,14 +881,41 @@ export function App() {
       if (res) {
         loadOpenedFile(res.name, res.content);
       }
+    } else if (window.vhdlAndroid?.openFile) {
+      window.vhdlAndroid.openFile();
     } else {
       fileInputRef.current?.click();
     }
   }, [loadOpenedFile]);
 
+  // Receive native Android file open & save callbacks
+  useEffect(() => {
+    window.__vhdlOnFileOpened = (name: string, content: string) => {
+      loadOpenedFile(name, content);
+    };
+    window.__vhdlOnSaveResult = (ok: boolean, message: string) => {
+      if (ok) {
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.id === activeTab.id ? { ...t, savedCode: activeTab.code } : t
+          )
+        );
+      }
+      if (message) showToast(message);
+    };
+    return () => {
+      delete window.__vhdlOnFileOpened;
+      delete window.__vhdlOnSaveResult;
+    };
+  }, [loadOpenedFile, activeTab.id, activeTab.code, showToast]);
+
   const handleSaveVhd = useCallback(async () => {
     setFileMenuOpen(false);
     const defaultName = getTabDisplayName(activeTab);
+    if (window.vhdlAndroid?.saveFile) {
+      window.vhdlAndroid.saveFile(defaultName, 'text/plain', activeTab.code);
+      return;
+    }
     if (window.vhdlDesktop) {
       const result = await window.vhdlDesktop.saveVhd({ defaultName, content: activeTab.code });
       if (typeof result === 'string') {
@@ -982,6 +1017,10 @@ export function App() {
 
   const handleShareCode = async () => {
     setFileMenuOpen(false);
+    if (window.vhdlAndroid?.shareText) {
+      window.vhdlAndroid.shareText(getTabDisplayName(activeTab), activeTab.code);
+      return;
+    }
     try {
       const bytes = new TextEncoder().encode(activeTab.code);
       let bin = '';
@@ -1039,6 +1078,83 @@ export function App() {
     !sim?.runtimeError &&
     !simError &&
     problemLogs.length === 0;
+
+  if (isMobileLayout) {
+    return (
+      <>
+        <MobileApp
+          tabs={tabs.map((t) => ({
+            id: t.id,
+            name: getTabDisplayName(t),
+            code: t.code,
+            savedCode: t.savedCode,
+            activeExampleId: t.activeExampleId,
+            selectedEntity: t.selectedEntity,
+            compileResult: t.compileResult,
+            explicitCompiled: t.explicitCompiled,
+          }))}
+          activeTab={{
+            id: activeTab.id,
+            name: getTabDisplayName(activeTab),
+            code: activeTab.code,
+            savedCode: activeTab.savedCode,
+            activeExampleId: activeTab.activeExampleId,
+            selectedEntity: activeTab.selectedEntity,
+            compileResult: activeTab.compileResult,
+            explicitCompiled: activeTab.explicitCompiled,
+          }}
+          liveSchematic={liveSchematic}
+          simulator={sim}
+          simError={simError}
+          simTick={simTick}
+          gateLevel={gateLevel}
+          autoClockPort={autoClockPort}
+          isOnline={isOnline}
+          toast={toast}
+          onToggleGateLevel={() => setGateLevel((g) => !g)}
+          onToggleAutoClock={(portName) =>
+            setAutoClockPort((cur) => (cur === portName ? null : portName))
+          }
+          onSetInput={handleSetInput}
+          onToggleInput={handleToggleInput}
+          onPulseClock={handlePulseClock}
+          onResetSim={handleResetSim}
+          onRunTestbench={handleRunTestbench}
+          onApplyTruthRow={handleApplyTruthRow}
+          onCodeChange={handleCodeChange}
+          onCompileNow={() => {
+            const res = compileTabImmediate(activeTab.id, activeTab.code, {
+              selectedEntity: activeTab.selectedEntity,
+              explicitCompiled: true,
+            });
+            const entry = simsRef.current.get(activeTab.id);
+            return {
+              errorCount: res.errorCount,
+              simError: entry?.error ?? null,
+              isTestbench: res.design.isTestbench,
+            };
+          }}
+          onApplyFix={handleApplyFix}
+          onNewTab={handleNewTab}
+          onSwitchTab={handleSwitchTab}
+          onCloseTab={handleCloseTab}
+          onSelectExample={handleSelectExample}
+          onResetBlank={handleNewBlankCircuit}
+          onOpenFile={() => void handleOpenVhd()}
+          onSaveFile={() => void handleSaveVhd()}
+          onShareCode={() => void handleShareCode()}
+          onSetSelectedEntity={handleSetSelectedEntity}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".vhd,.vhdl,.txt"
+          style={{ display: 'none' }}
+          onChange={handleUploadVhdFallback}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="app-shell">
