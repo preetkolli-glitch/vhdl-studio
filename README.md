@@ -8,7 +8,7 @@ A simple, offline-ready desktop app for writing VHDL, compiling it with clear er
 
 No coding tools or setup commands needed — just download the `.exe` and open it.
 
-| Option | Download | Best For |
+| Option | Download | For use|
 | --- | --- | --- |
 | **Installer (Recommended)** | [VHDL-Studio-Setup-1.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-Setup-1.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
 | **Portable (No Install)** | [VHDL-Studio-1.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0-Portable.exe) | Runs directly from any folder or USB drive |
