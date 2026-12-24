@@ -16,6 +16,7 @@ interface SchematicViewProps {
   showMinimap?: boolean;
   svgRef?: React.MutableRefObject<SVGSVGElement | null>;
   hideToolbar?: boolean;
+  fitTrigger?: string | number;
 }
 
 function getPinPos(node: SchematicNode, pin: SchematicPin): { x: number; y: number } {
@@ -41,35 +42,35 @@ function getPinPos(node: SchematicNode, pin: SchematicPin): { x: number; y: numb
 function wireColor(val: string): { stroke: string; glowFill: string; dash?: string; text: string } {
   const up = val.trim().toUpperCase();
   if (up === '1' || up === 'H') {
-    return { stroke: '#4caf50', glowFill: 'rgba(76, 175, 80, 0.24)', text: '#89d185' };
+    return { stroke: 'var(--logic-1)', glowFill: 'var(--logic-1-dim)', text: 'var(--logic-1)' };
   }
   if (up === '0' || up === 'L') {
-    return { stroke: '#7b848f', glowFill: 'rgba(123, 132, 143, 0.22)', text: '#a3acb8' };
+    return { stroke: 'var(--logic-0)', glowFill: 'rgba(100, 106, 112, 0.2)', text: 'var(--ink-2)' };
   }
   if (up === 'Z') {
-    return { stroke: '#c586c0', glowFill: 'rgba(197, 134, 192, 0.22)', dash: '5 4', text: '#c586c0' };
+    return { stroke: 'var(--logic-z)', glowFill: 'var(--logic-z-dim)', dash: '5 4', text: 'var(--logic-z)' };
   }
   if (up.includes('X') || up.includes('W')) {
-    return { stroke: '#f44747', glowFill: 'rgba(244, 71, 71, 0.24)', text: '#f48771' };
+    return { stroke: 'var(--logic-x)', glowFill: 'var(--logic-x-dim)', text: 'var(--logic-x)' };
   }
   if (up.includes('U')) {
-    return { stroke: '#cca700', glowFill: 'rgba(204, 167, 0, 0.22)', text: '#dcdcaa' };
+    return { stroke: 'var(--logic-u)', glowFill: 'var(--logic-u-dim)', text: 'var(--logic-u)' };
   }
   if (/^[01]+$/.test(up)) {
     const hasOne = up.includes('1');
     return {
-      stroke: hasOne ? '#9cdcfe' : '#7b848f',
-      glowFill: hasOne ? 'rgba(156, 220, 254, 0.22)' : 'rgba(123, 132, 143, 0.2)',
-      text: hasOne ? '#9cdcfe' : '#a3acb8',
+      stroke: hasOne ? 'var(--logic-bus)' : 'var(--logic-0)',
+      glowFill: hasOne ? 'var(--logic-bus-dim)' : 'rgba(100, 106, 112, 0.2)',
+      text: hasOne ? 'var(--logic-bus)' : 'var(--ink-2)',
     };
   }
-  return { stroke: '#9cdcfe', glowFill: 'rgba(156, 220, 254, 0.2)', text: '#9cdcfe' };
+  return { stroke: 'var(--logic-bus)', glowFill: 'var(--logic-bus-dim)', text: 'var(--logic-bus)' };
 }
 
 function renderGateShape(node: SchematicNode, active: boolean) {
   const { x, y, width: w, height: h, kind } = node;
-  const fill = active ? '#263628' : '#2a2a2e';
-  const stroke = active ? '#58c25c' : '#b4b8be';
+  const fill = active ? 'var(--gate-fill-hi)' : 'var(--gate-fill)';
+  const stroke = active ? 'var(--gate-stroke-hi)' : 'var(--gate-stroke)';
   const cy = y + h / 2;
 
   switch (kind) {
@@ -95,9 +96,9 @@ function renderGateShape(node: SchematicNode, active: boolean) {
           <line x1={bubble ? outEdge + 8 : outEdge} y1={cy} x2={x + w} y2={cy} stroke={stroke} strokeWidth={1.7} />
           <path d={d} fill={fill} stroke={stroke} strokeWidth={1.9} strokeLinejoin="round" />
           {bubble && (
-            <circle cx={outEdge + 4.5} cy={cy} r={4.5} fill="#1e1e1e" stroke={stroke} strokeWidth={1.9} />
+            <circle cx={outEdge + 4.5} cy={cy} r={4.5} fill="var(--oled-bg)" stroke={stroke} strokeWidth={1.9} />
           )}
-          <text x={bodyX + bodyW * 0.44} y={cy + 4} textAnchor="middle" fill="#e6e6e6" fontSize="10.5" fontWeight="700">
+          <text x={bodyX + bodyW * 0.44} y={cy + 3.5} textAnchor="middle" fill="var(--ink-0)" fontSize="10" fontWeight="700" fontFamily="var(--font-mono)" letterSpacing="0.04em">
             {node.label}
           </text>
         </g>
@@ -156,9 +157,9 @@ function renderGateShape(node: SchematicNode, active: boolean) {
           )}
           <path d={d} fill={fill} stroke={stroke} strokeWidth={1.9} strokeLinejoin="round" />
           {bubble && (
-            <circle cx={outTip + 4.5} cy={cy} r={4.5} fill="#1e1e1e" stroke={stroke} strokeWidth={1.9} />
+            <circle cx={outTip + 4.5} cy={cy} r={4.5} fill="var(--oled-bg)" stroke={stroke} strokeWidth={1.9} />
           )}
-          <text x={bodyX + bodyW * 0.46} y={cy + 4} textAnchor="middle" fill="#e6e6e6" fontSize="10.5" fontWeight="700">
+          <text x={bodyX + bodyW * 0.46} y={cy + 3.5} textAnchor="middle" fill="var(--ink-0)" fontSize="10" fontWeight="700" fontFamily="var(--font-mono)" letterSpacing="0.04em">
             {node.label}
           </text>
         </g>
@@ -176,8 +177,8 @@ function renderGateShape(node: SchematicNode, active: boolean) {
           <line x1={x} y1={cy} x2={triLeft} y2={cy} stroke={stroke} strokeWidth={1.7} />
           <line x1={triTip + 9} y1={cy} x2={x + w} y2={cy} stroke={stroke} strokeWidth={1.7} />
           <path d={d} fill={fill} stroke={stroke} strokeWidth={1.9} strokeLinejoin="round" />
-          <circle cx={triTip + 4.5} cy={cy} r={4.5} fill="#1e1e1e" stroke={stroke} strokeWidth={1.9} />
-          <text x={triLeft + (triTip - triLeft) * 0.36} y={cy + 3.5} textAnchor="middle" fill="#e6e6e6" fontSize="9.5" fontWeight="700">
+          <circle cx={triTip + 4.5} cy={cy} r={4.5} fill="var(--oled-bg)" stroke={stroke} strokeWidth={1.9} />
+          <text x={triLeft + (triTip - triLeft) * 0.36} y={cy + 3.5} textAnchor="middle" fill="var(--ink-0)" fontSize="9.5" fontWeight="700" fontFamily="var(--font-mono)">
             NOT
           </text>
         </g>
@@ -188,12 +189,12 @@ function renderGateShape(node: SchematicNode, active: boolean) {
       const d = `M ${x} ${y} L ${x + w} ${y + 14} L ${x + w} ${y + h - 14} L ${x} ${y + h} Z`;
       return (
         <g>
-          <path d={d} fill="#252526" stroke="#c586c0" strokeWidth={1.8} />
-          <text x={x + w / 2} y={cy - 2} textAnchor="middle" fill="#d4d4d4" fontSize="11" fontWeight="700">
+          <path d={d} fill="var(--node-fill)" stroke="var(--logic-z)" strokeWidth={1.8} />
+          <text x={x + w / 2} y={cy - 2} textAnchor="middle" fill="var(--ink-0)" fontSize="10.5" fontWeight="700" fontFamily="var(--font-mono)">
             {node.label}
           </text>
           {node.sublabel && (
-            <text x={x + w / 2} y={cy + 12} textAnchor="middle" fill="#9d9d9d" fontSize="9.5">
+            <text x={x + w / 2} y={cy + 12} textAnchor="middle" fill="var(--ink-2)" fontSize="9" fontFamily="var(--font-mono)">
               {node.sublabel}
             </text>
           )}
@@ -204,17 +205,17 @@ function renderGateShape(node: SchematicNode, active: boolean) {
     default: {
       const accent =
         kind === 'dff'
-          ? '#cca700'
+          ? 'var(--logic-u)'
           : kind === 'component'
-          ? '#4fc1ff'
+          ? 'var(--syntax-kw)'
           : kind === 'decoder'
-          ? '#c586c0'
+          ? 'var(--logic-z)'
           : kind === 'alu'
-          ? '#9cdcfe'
-          : '#858585';
+          ? 'var(--logic-bus)'
+          : 'var(--seam-hi)';
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} rx={5} fill="#252526" stroke={accent} strokeWidth={1.8} />
+          <rect x={x} y={y} width={w} height={h} rx={3} fill="var(--node-fill)" stroke={accent} strokeWidth={1.8} />
           {kind === 'dff' && (() => {
             const clkPin = node.inputs.find((p) => /clk|clock/i.test(p.label));
             const clkY = clkPin ? getPinPos(node, clkPin).y : y + h * 0.5;
@@ -222,16 +223,16 @@ function renderGateShape(node: SchematicNode, active: boolean) {
               <polygon
                 points={`${x},${clkY - 5} ${x + 10},${clkY} ${x},${clkY + 5}`}
                 fill="none"
-                stroke="#cca700"
+                stroke="var(--logic-u)"
                 strokeWidth={1.5}
               />
             );
           })()}
-          <text x={x + w / 2} y={cy - (node.sublabel ? 3 : -4)} textAnchor="middle" fill="#e5e5e5" fontSize="11" fontWeight="700">
+          <text x={x + w / 2} y={cy - (node.sublabel ? 3 : -4)} textAnchor="middle" fill="var(--ink-0)" fontSize="10.5" fontWeight="700" fontFamily="var(--font-mono)">
             {node.label}
           </text>
           {node.sublabel && (
-            <text x={x + w / 2} y={cy + 12} textAnchor="middle" fill="#9d9d9d" fontSize="9.5">
+            <text x={x + w / 2} y={cy + 12} textAnchor="middle" fill="var(--ink-2)" fontSize="9" fontFamily="var(--font-mono)">
               {node.sublabel}
             </text>
           )}
@@ -253,6 +254,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   showMinimap = false,
   svgRef,
   hideToolbar = false,
+  fitTrigger,
 }) => {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>({ w: 360, h: 360 });
@@ -307,9 +309,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   };
 
   useEffect(() => {
-    fitToContainer();
+    const t = window.setTimeout(() => fitToContainer(), 40);
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graph.entityName, gateLevel]);
+  }, [graph.entityName, gateLevel, fitTrigger]);
 
   // Keep pan inside bounds when container resizes (splitters, sidebar collapse, window resize)
   useEffect(() => {
@@ -493,8 +496,8 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
 
   if (graph.isEmpty) {
     return (
-      <div style={{ padding: 24, color: '#9d9d9d', fontSize: 13 }}>
-        <div style={{ fontWeight: 600, color: '#d4d4d4', marginBottom: 6 }}>
+      <div style={{ padding: 24, color: 'var(--ink-2)', fontSize: 13, background: 'var(--oled-bg)', height: '100%' }}>
+        <div style={{ fontWeight: 700, color: 'var(--ink-0)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           No Gate Diagram Available
         </div>
         {graph.entityName
@@ -538,7 +541,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#1e1e1e' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--oled-bg)' }}>
       {!hideToolbar && (
       <div
         style={{
@@ -546,28 +549,29 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '5px 10px',
-          borderBottom: '1px solid #2b2b2b',
-          background: '#252526',
-          fontSize: 11,
+          borderBottom: '1px solid var(--seam)',
+          background: 'var(--chassis-0)',
+          fontSize: 10.5,
+          fontFamily: 'var(--font-mono)',
           gap: 8,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#9d9d9d', flexWrap: 'wrap' }}>
-          <span style={{ color: '#d4d4d4', fontWeight: 600 }}>{graph.entityName}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--ink-2)', flexWrap: 'wrap' }}>
+          <span style={{ color: 'var(--ink-0)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{graph.entityName}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4caf50', display: 'inline-block' }} />
-            1
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--logic-1)', display: 'inline-block' }} />
+            H
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#7b848f', display: 'inline-block' }} />
-            0
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--logic-0)', display: 'inline-block' }} />
+            L
           </span>
-          <span style={{ fontSize: 10.5, color: moveMode ? '#4fc1ff' : '#858585', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 10, color: moveMode ? 'var(--trigger)' : 'var(--ink-2)', whiteSpace: 'nowrap', letterSpacing: '0.04em' }}>
             {touchPanDefault
-              ? 'Drag · Pinch'
+              ? 'DRAG · PINCH'
               : moveMode
-              ? 'Move Mode active — drag anywhere (double-tap to lock)'
-              : 'Double-tap diagram to move freely'}
+              ? 'PAN ACTIVE — 2×TAP LOCK'
+              : '2×TAP TO PAN'}
           </span>
         </div>
 
@@ -591,7 +595,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
           <button className="btn btn-xs" onClick={() => zoomAt(zoom - 0.15)} title="Zoom Out">
             <ZoomOut size={12} />
           </button>
-          <span className="mono" style={{ fontSize: 10.5, color: '#9d9d9d', minWidth: 36, textAlign: 'center' }}>
+          <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-2)', minWidth: 36, textAlign: 'center' }}>
             {Math.round(zoom * 100)}%
           </span>
           <button className="btn btn-xs" onClick={() => zoomAt(zoom + 0.15)} title="Zoom In">
@@ -629,11 +633,22 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
           height="100%"
           style={{
             display: 'block',
-            backgroundImage: 'radial-gradient(#2d2d2d 1px, transparent 1px)',
-            backgroundSize: '18px 18px',
-            backgroundPosition: `${pan.x}px ${pan.y}px`,
+            background: 'var(--oled-bg)',
           }}
         >
+          <defs>
+            <pattern
+              id="vhd-graticule"
+              width="36"
+              height="36"
+              patternUnits="userSpaceOnUse"
+              patternTransform={`translate(${pan.x % 36}, ${pan.y % 36})`}
+            >
+              <path d="M 18 15 V 21 M 15 18 H 21" stroke="var(--graticule-major)" strokeWidth="0.9" fill="none" />
+              <circle cx="0" cy="0" r="0.65" fill="var(--graticule-color)" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#vhd-graticule)" pointerEvents="none" />
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
             {/* Routed Orthogonal Wires + Tap Area Highlights */}
             {routedWires.map((rw) => {
@@ -665,7 +680,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                   <path
                     d={d}
                     fill="none"
-                    stroke={hasHighlight && matchedEdgeIds.has(edge.id) ? '#4fc1ff' : style.stroke}
+                    stroke={hasHighlight && matchedEdgeIds.has(edge.id) ? 'var(--trigger)' : style.stroke}
                     strokeWidth={
                       hasHighlight && matchedEdgeIds.has(edge.id)
                         ? 2.8
@@ -681,7 +696,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                     <path
                       d={d}
                       fill="none"
-                      stroke="#b5e8b7"
+                      stroke="var(--ink-0)"
                       strokeWidth={edge.widthBits && edge.widthBits > 1 ? 2.2 : 1.4}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -761,15 +776,15 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                       y={node.y}
                       width={node.width}
                       height={node.height}
-                      rx={4}
-                      fill={isHigh ? '#233224' : '#252526'}
+                      rx={2}
+                      fill={isHigh ? 'var(--gate-fill-hi)' : 'var(--node-fill)'}
                       stroke={style.stroke}
-                      strokeWidth={1.7}
+                      strokeWidth={1.6}
                     />
-                    <text x={node.x + 10} y={node.y + 18} fill="#e5e5e5" fontSize="11.5" fontWeight="700">
+                    <text x={node.x + 10} y={node.y + 18} fill="var(--ink-0)" fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">
                       {node.label}
                     </text>
-                    <text x={node.x + 10} y={node.y + 33} fill="#858585" fontSize="9.5">
+                    <text x={node.x + 10} y={node.y + 33} fill="var(--ink-2)" fontSize="9" fontFamily="var(--font-mono)">
                       {node.sublabel}
                     </text>
                     <rect
@@ -777,8 +792,8 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                       y={node.y + 9}
                       width={badgeW}
                       height={23}
-                      rx={3}
-                      fill="#1e1e1e"
+                      rx={2}
+                      fill="var(--oled-bg)"
                       stroke={style.stroke}
                     />
                     <text
@@ -804,7 +819,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                 const isZ = up.length > 0 && [...up].every((c) => c === 'Z');
                 const isHigh = !hasErr && !hasU && !isZ && (up === '1' || up === 'H' || up === 'TRUE' || (val.length > 1 && up.includes('1')));
                 const style = wireColor(val);
-                const ledFill = hasErr ? '#f44747' : hasU ? '#cca700' : isZ ? '#c586c0' : isHigh ? '#4caf50' : '#424242';
+                const ledFill = hasErr ? 'var(--logic-x)' : hasU ? 'var(--logic-u)' : isZ ? 'var(--logic-z)' : isHigh ? 'var(--logic-1)' : 'var(--chassis-3)';
                 const dispVal = val.length > 9 ? `${val.slice(0, 8)}…` : val;
                 return (
                   <g key={node.id}>
@@ -813,18 +828,18 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                       y={node.y}
                       width={node.width}
                       height={node.height}
-                      rx={4}
-                      fill={isHigh ? '#233224' : '#252526'}
+                      rx={2}
+                      fill={isHigh ? 'var(--gate-fill-hi)' : 'var(--node-fill)'}
                       stroke={style.stroke}
-                      strokeWidth={1.7}
+                      strokeWidth={1.6}
                     />
                     <circle
                       cx={node.x + 16}
                       cy={node.y + node.height / 2}
-                      r={6}
+                      r={5.5}
                       fill={ledFill}
                     />
-                    <text x={node.x + 28} y={node.y + 18} fill="#e5e5e5" fontSize="11.5" fontWeight="700">
+                    <text x={node.x + 28} y={node.y + 18} fill="var(--ink-0)" fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">
                       {node.label}
                     </text>
                     <text
@@ -849,16 +864,16 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                       y={node.y}
                       width={node.width}
                       height={node.height}
-                      rx={14}
-                      fill="#252526"
-                      stroke="#555555"
+                      rx={2}
+                      fill="var(--node-fill)"
+                      stroke="var(--seam-hi)"
                       strokeWidth={1.4}
                     />
                     <text
                       x={node.x + node.width / 2}
                       y={node.y + node.height / 2 + 4}
                       textAnchor="middle"
-                      fill="#ce9178"
+                      fill="var(--syntax-str)"
                       fontSize="10.5"
                       fontFamily="var(--font-mono)"
                       fontWeight="700"
@@ -879,12 +894,12 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                       y={node.y}
                       width={node.width}
                       height={node.height}
-                      rx={4}
-                      fill="#252526"
+                      rx={2}
+                      fill="var(--node-fill)"
                       stroke={style.stroke}
                       strokeWidth={1.4}
                     />
-                    <text x={node.x + node.width / 2} y={node.y + 16} textAnchor="middle" fill="#cccccc" fontSize="10" fontWeight="600">
+                    <text x={node.x + node.width / 2} y={node.y + 16} textAnchor="middle" fill="var(--ink-0)" fontSize="10" fontWeight="700" fontFamily="var(--font-mono)">
                       {node.label}
                     </text>
                     <text x={node.x + node.width / 2} y={node.y + 30} textAnchor="middle" fill={style.text} fontSize="9.5" fontFamily="var(--font-mono)">
@@ -914,7 +929,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                         x={pin.side === 'bottom' ? pt.x : pt.x + 7}
                         y={pin.side === 'bottom' ? pt.y - 7 : pt.y + 3.5}
                         textAnchor={pin.side === 'bottom' ? 'middle' : 'start'}
-                        fill="#9d9d9d"
+                        fill="var(--ink-2)"
                         fontSize="9"
                         fontFamily="var(--font-mono)"
                       >
@@ -931,7 +946,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                         x={pt.x - 7}
                         y={pt.y + 3.5}
                         textAnchor="end"
-                        fill="#9d9d9d"
+                        fill="var(--ink-2)"
                         fontSize="9"
                         fontFamily="var(--font-mono)"
                       >
@@ -955,11 +970,12 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
               position: 'absolute',
               right: 8,
               bottom: 8,
-              width: 92,
+              width: 96,
               height: 62,
-              background: 'rgba(22, 22, 24, 0.9)',
-              border: '1px solid #3c3c42',
-              borderRadius: 4,
+              background: 'var(--chassis-0)',
+              opacity: 0.92,
+              border: '1px solid var(--seam-hi)',
+              borderRadius: 2,
               cursor: 'pointer',
               touchAction: 'none',
             }}
@@ -972,8 +988,9 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                 y={n.y}
                 width={Math.max(12, n.width)}
                 height={Math.max(8, n.height)}
-                fill={hasHighlight && matchedNodeIds.has(n.id) ? '#4fc1ff' : '#52525b'}
-                rx={2}
+                fill={hasHighlight && matchedNodeIds.has(n.id) ? 'var(--trigger)' : 'var(--ink-2)'}
+                fillOpacity={hasHighlight && !matchedNodeIds.has(n.id) ? 0.3 : 0.85}
+                rx={1}
               />
             ))}
             <rect
@@ -981,10 +998,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
               y={-pan.y / zoom}
               width={canvasSize.w / zoom}
               height={canvasSize.h / zoom}
-              fill="rgba(0, 122, 204, 0.14)"
-              stroke="#4fc1ff"
+              fill="rgba(255, 85, 0, 0.12)"
+              stroke="var(--trigger)"
               strokeWidth={Math.max(4, graph.width / 80)}
-              rx={2}
+              rx={1}
             />
           </svg>
         )}

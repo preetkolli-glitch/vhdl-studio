@@ -35,9 +35,9 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
 
   if (!truthTable.supported) {
     return (
-      <div style={{ padding: 20, color: '#9d9d9d', fontSize: 12.5, lineHeight: 1.5 }}>
-        <div style={{ fontWeight: 600, color: '#d4d4d4', marginBottom: 6 }}>
-          Truth Table Not Available
+      <div style={{ padding: 20, color: 'var(--ink-2)', fontSize: 12.5, lineHeight: 1.5, background: 'var(--oled-bg)', height: '100%' }}>
+        <div style={{ fontWeight: 700, color: 'var(--ink-0)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: 11 }}>
+          Truth Table Unavailable
         </div>
         {truthTable.reason}
       </div>
@@ -77,22 +77,23 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
 
   const outputColor = (raw: string): string | undefined => {
     const ov = raw.toUpperCase();
-    if (ov.includes('X') || ov.includes('W')) return '#f48771';
-    if (ov.includes('U')) return '#dcdcaa';
-    if (ov.length > 0 && [...ov].every((c) => c === 'Z')) return '#c586c0';
-    if (ov === '1' || ov === 'H' || ov === 'TRUE') return '#89d185';
+    if (ov.includes('X') || ov.includes('W')) return 'var(--logic-x)';
+    if (ov.includes('U')) return 'var(--logic-u)';
+    if (ov.length > 0 && [...ov].every((c) => c === 'Z')) return 'var(--logic-z)';
+    if (ov === '1' || ov === 'H' || ov === 'TRUE') return 'var(--logic-1)';
     return undefined;
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#1e1e1e' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--oled-bg)' }}>
       <div
         style={{
           padding: '5px 10px',
-          background: '#252526',
-          borderBottom: '1px solid #333333',
-          fontSize: 11,
-          color: '#9d9d9d',
+          background: 'var(--chassis-1)',
+          borderBottom: '1px solid var(--seam)',
+          fontSize: 10.5,
+          fontFamily: 'var(--font-mono)',
+          color: 'var(--ink-2)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -100,9 +101,9 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
           flexShrink: 0,
         }}
       >
-        <span>Tap any row to apply inputs.</span>
+        <span>TAP ROW TO DRIVE INPUTS</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <span className="mono" style={{ whiteSpace: 'nowrap' }}>{truthTable.rows.length} rows</span>
+          <span className="mono" style={{ whiteSpace: 'nowrap' }}>{truthTable.rows.length} ROWS</span>
           <button
             className="btn btn-xs"
             onClick={handleExportCsv}
@@ -117,13 +118,13 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
           <thead>
             <tr>
               {truthTable.inputHeaders.map((h) => (
-                <th key={`in_${h.name}`} style={{ color: '#9cdcfe' }}>
+                <th key={`in_${h.name}`} style={{ color: 'var(--syntax-kw)' }}>
                   {h.name} {h.width > 1 ? `(${h.width}b)` : ''}
                 </th>
               ))}
-              <th style={{ width: 2, padding: 0, background: '#3c3c3c' }} />
+              <th style={{ width: 2, padding: 0, background: 'var(--seam-hi)' }} />
               {truthTable.outputHeaders.map((h) => (
-                <th key={`out_${h.name}`} style={{ color: '#4ec9b0' }}>
+                <th key={`out_${h.name}`} style={{ color: 'var(--logic-1)' }}>
                   {h.name} {h.width > 1 ? `(${h.width}b)` : ''}
                 </th>
               ))}
@@ -151,7 +152,7 @@ export const TruthTableView: React.FC<TruthTableViewProps> = ({
                   {truthTable.inputHeaders.map((h) => (
                     <td key={h.name}>{row.inputs[h.name]}</td>
                   ))}
-                  <td style={{ width: 2, padding: 0, background: '#2b2b2b' }} />
+                  <td style={{ width: 2, padding: 0, background: 'var(--seam)' }} />
                   {truthTable.outputHeaders.map((h) => (
                     <td
                       key={h.name}

@@ -51,11 +51,11 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
-        window.setStatusBarColor(Color.parseColor("#161618"));
-        window.setNavigationBarColor(Color.parseColor("#161618"));
+        window.setStatusBarColor(Color.parseColor("#141311"));
+        window.setNavigationBarColor(Color.parseColor("#141311"));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#1e1e1e"));
+        webView.setBackgroundColor(Color.parseColor("#141311"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);

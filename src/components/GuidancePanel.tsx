@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, CheckCircle2, Circle, ExternalLink, Lightbulb, PlusCircle } from 'lucide-react';
+import { BookOpen, CheckCircle2, Circle, ExternalLink, PlusCircle } from 'lucide-react';
 import { CodingGuidance } from '../compiler';
 import { VHDL_SNIPPETS } from '../examples/presets';
 
@@ -48,55 +48,51 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
   onInsertSnippet,
 }) => {
   return (
-    <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 14, background: '#1e1e1e' }}>
+    <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 16, background: 'var(--chassis-1)' }}>
       <div
         style={{
-          padding: 10,
-          borderRadius: 4,
-          background: '#252526',
-          border: '1px solid #3c3c3c',
+          paddingBottom: 10,
+          borderBottom: '1px solid var(--seam)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#9cdcfe' }}>
-            VHDL Coding Coach
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+          <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--trigger)' }}>
+            HDL Reference Manual
           </span>
           <span className="pill">{guidance.detectedStyle}</span>
         </div>
-        <div style={{ fontSize: 12, color: '#cccccc', lineHeight: 1.45 }}>
+        <div style={{ fontSize: 12, color: 'var(--ink-1)', lineHeight: 1.45 }}>
           {guidance.stageSummary}
         </div>
       </div>
 
       <div>
-        <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#858585', marginBottom: 6 }}>
-          Circuit Checklist
+        <div className="mono" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--ink-2)', marginBottom: 6 }}>
+          01 / Design Checklist
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ borderTop: '1px solid var(--seam)' }}>
           {guidance.checklist.map((item) => (
             <div
               key={item.id}
               style={{
-                padding: '7px 9px',
-                borderRadius: 4,
-                background: '#252526',
-                border: '1px solid #333333',
+                padding: '7px 2px',
+                borderBottom: '1px solid var(--seam)',
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 7,
+                gap: 8,
               }}
             >
               {item.done ? (
-                <CheckCircle2 size={14} color="#89d185" style={{ marginTop: 1, flexShrink: 0 }} />
+                <CheckCircle2 size={14} color="var(--logic-1)" style={{ marginTop: 1, flexShrink: 0 }} />
               ) : (
-                <Circle size={14} color="#858585" style={{ marginTop: 1, flexShrink: 0 }} />
+                <Circle size={14} color="var(--ink-2)" style={{ marginTop: 1, flexShrink: 0 }} />
               )}
               <div>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#d4d4d4' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-0)' }}>
                   {item.label}
                 </div>
                 {!item.done && (
-                  <div style={{ fontSize: 11, color: '#9d9d9d', marginTop: 2 }}>{item.tip}</div>
+                  <div style={{ fontSize: 11, color: 'var(--ink-2)', marginTop: 2 }}>{item.tip}</div>
                 )}
               </div>
             </div>
@@ -105,24 +101,16 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
       </div>
 
       <div>
-        <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#858585', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Lightbulb size={12} color="#dcdcaa" /> Tips for Current Code
+        <div className="mono" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--ink-2)', marginBottom: 6 }}>
+          02 / Active Notes
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {guidance.contextualTips.map((tip, i) => (
-            <div
-              key={i}
-              style={{
-                padding: 9,
-                borderRadius: 4,
-                background: '#252526',
-                border: '1px solid #333333',
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#dcdcaa', marginBottom: 3 }}>
+            <div key={i} style={{ paddingBottom: 8, borderBottom: '1px solid var(--seam)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 3 }}>
                 {tip.title}
               </div>
-              <div style={{ fontSize: 11.5, color: '#cccccc', lineHeight: 1.4 }}>{tip.body}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-1)', lineHeight: 1.4 }}>{tip.body}</div>
               {tip.code && <pre className="code-card" style={{ marginTop: 6 }}>{tip.code}</pre>}
             </div>
           ))}
@@ -130,53 +118,55 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
       </div>
 
       <div>
-        <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#858585', marginBottom: 6 }}>
-          Insert Snippets at Cursor
+        <div className="mono" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--ink-2)', marginBottom: 6 }}>
+          03 / Quick Snippets
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 6 }}>
           {VHDL_SNIPPETS.map((sn) => (
             <button
               key={sn.id}
               className="btn"
               onClick={() => onInsertSnippet(sn.code)}
               style={{
+                height: 'auto',
                 flexDirection: 'column',
                 alignItems: 'flex-start',
                 textAlign: 'left',
                 padding: '7px 9px',
-                background: '#252526',
-                borderColor: '#3c3c3c',
+                textTransform: 'none',
+                letterSpacing: 'normal',
+                whiteSpace: 'normal',
               }}
             >
-              <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#9cdcfe' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--syntax-kw)' }}>
                 <PlusCircle size={12} /> {sn.title}
               </span>
-              <span style={{ fontSize: 10.5, color: '#858585', fontWeight: 400 }}>{sn.desc}</span>
+              <span style={{ fontSize: 10.5, color: 'var(--ink-2)', fontWeight: 400 }}>{sn.desc}</span>
             </button>
           ))}
         </div>
       </div>
 
       <div>
-        <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#858585', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-          <BookOpen size={12} color="#4ec9b0" /> Built-In IEEE & Standard Libraries
+        <div className="mono" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--ink-2)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+          <BookOpen size={12} color="var(--syntax-lib)" /> 04 / Built-In Libraries
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {BUILTIN_LIBS.map((lib) => (
-            <div key={lib.pkg} style={{ padding: 9, borderRadius: 4, background: '#252526', border: '1px solid #333333' }}>
-              <div className="mono" style={{ fontSize: 11.5, fontWeight: 600, color: '#4ec9b0' }}>
+            <div key={lib.pkg} style={{ paddingBottom: 8, borderBottom: '1px solid var(--seam)' }}>
+              <div className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--syntax-lib)' }}>
                 {lib.pkg}
               </div>
-              <div style={{ fontSize: 11, color: '#cccccc', margin: '3px 0 5px' }}>{lib.desc}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-1)', margin: '3px 0 5px' }}>{lib.desc}</div>
               <pre className="code-card">{lib.example}</pre>
             </div>
           ))}
         </div>
       </div>
 
-      <div style={{ padding: 9, borderRadius: 4, background: '#252526', border: '1px solid #333333', fontSize: 11.5 }}>
-        <span style={{ color: '#9d9d9d', marginRight: 10 }}>
-          Online Docs ({isOnline ? 'Connected' : 'Offline'}):
+      <div style={{ paddingTop: 4, fontSize: 11.5, color: 'var(--ink-2)' }}>
+        <span className="mono" style={{ fontSize: 10, marginRight: 10, textTransform: 'uppercase' }}>
+          External ({isOnline ? 'Online' : 'Offline'}):
         </span>
         {isOnline ? (
           <>
@@ -184,7 +174,7 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
               href="https://nandland.com/learn-vhdl/"
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#569cd6', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', marginRight: 12 }}
+              style={{ color: 'var(--trigger)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', marginRight: 12, fontWeight: 600 }}
             >
               Nandland <ExternalLink size={11} />
             </a>
@@ -192,15 +182,13 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
               href="https://ghdl.github.io/ghdl/"
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#569cd6', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+              style={{ color: 'var(--trigger)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', fontWeight: 600 }}
             >
               GHDL Docs <ExternalLink size={11} />
             </a>
           </>
         ) : (
-          <span style={{ color: '#6e7681' }} title="Reconnect to the internet to open external documentation">
-            Nandland · GHDL Docs (unavailable offline)
-          </span>
+          <span>Unavailable offline</span>
         )}
       </div>
     </div>

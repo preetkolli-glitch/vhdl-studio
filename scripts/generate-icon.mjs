@@ -69,50 +69,67 @@ function renderNotGateRgba(size) {
       const px = (x + 0.5) / s;
       const py = (y + 0.5) / s;
 
-      // 1. Rounded dark background tile (#1e1e1e with #3c3c3c border)
-      const bgDist = sdRoundedRect(px, py, 128, 128, 114, 114, 34);
+      // 1. Machined anodized carbon tile (#171614 with #3d3932 bezel)
+      const bgDist = sdRoundedRect(px, py, 128, 128, 114, 114, 28);
       if (bgDist <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - bgDist));
         const isBorder = bgDist > -5;
-        const r = isBorder ? 72 : 30;
-        const g = isBorder ? 76 : 30;
-        const b = isBorder ? 84 : 32;
+        const r = isBorder ? 66 : 23;
+        const g = isBorder ? 62 : 22;
+        const b = isBorder ? 54 : 20;
         setPixel(x, y, r, g, b, Math.round(aa * 255));
       }
 
-      // 2. Input wire (left) and Output wire (right)
+      // 2. Corner registration ticks (instrument bezel detail)
+      const tickSegs = [
+        sdSegment(px, py, 34, 34, 52, 34), sdSegment(px, py, 34, 34, 34, 52),
+        sdSegment(px, py, 222, 34, 204, 34), sdSegment(px, py, 222, 34, 222, 52),
+        sdSegment(px, py, 34, 222, 52, 222), sdSegment(px, py, 34, 222, 34, 204),
+        sdSegment(px, py, 222, 222, 204, 222), sdSegment(px, py, 222, 222, 222, 204),
+      ];
+      const dTick = Math.min(...tickSegs) - 2.6;
+      if (dTick <= 1) {
+        setPixel(x, y, 92, 86, 76, Math.round(Math.max(0, Math.min(1, 1 - dTick)) * 255));
+      }
+
+      // 3. Input wire (left) and Output wire (right)
       const strokeW = 7.5;
-      const dInWire = sdSegment(px, py, 24, 128, 72, 128);
-      const dOutWire = sdSegment(px, py, 198, 128, 232, 128);
+      const dInWire = sdSegment(px, py, 24, 128, 70, 128);
+      const dOutWire = sdSegment(px, py, 198, 128, 218, 128);
       const dWire = Math.min(dInWire, dOutWire) - strokeW;
       if (dWire <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - dWire));
-        setPixel(x, y, 212, 212, 212, Math.round(aa * 255));
+        setPixel(x, y, 224, 219, 209, Math.round(aa * 255));
       }
 
-      // 3. NOT Gate Triangle: (70, 62) -> (168, 128) -> (70, 194)
-      const dTri = sdTriangle(px, py, 70, 62, 168, 128, 70, 194);
+      // 4. NOT Gate Triangle: (68, 62) -> (166, 128) -> (68, 194)
+      const dTri = sdTriangle(px, py, 68, 62, 166, 128, 68, 194);
       if (dTri <= 1) {
         const fillAA = Math.max(0, Math.min(1, 1 - dTri));
-        // Inside fill (#2d2d30), crisp outline (#e2e2e2)
         const isEdge = dTri > -11;
         if (isEdge) {
-          setPixel(x, y, 230, 230, 230, Math.round(fillAA * 255));
+          setPixel(x, y, 240, 237, 230, Math.round(fillAA * 255));
         } else {
-          setPixel(x, y, 48, 52, 60, Math.round(fillAA * 255));
+          setPixel(x, y, 36, 34, 30, Math.round(fillAA * 255));
         }
       }
 
-      // 4. Inversion Bubble at tip: center (184, 128), outer radius 17
-      const dBub = Math.hypot(px - 184, py - 128);
+      // 5. Inversion Bubble at tip: center (182, 128), outer radius 17
+      const dBub = Math.hypot(px - 182, py - 128);
       const dBubOuter = dBub - 17;
       if (dBubOuter <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - dBubOuter));
         if (dBub > 7.5) {
-          setPixel(x, y, 230, 230, 230, Math.round(aa * 255));
+          setPixel(x, y, 240, 237, 230, Math.round(aa * 255));
         } else {
-          setPixel(x, y, 30, 30, 32, Math.round(aa * 255));
+          setPixel(x, y, 23, 22, 20, Math.round(aa * 255));
         }
+      }
+
+      // 6. Signature Signal Orange live output jewel at (224, 128)
+      const dJewel = Math.hypot(px - 224, py - 128) - 11;
+      if (dJewel <= 1) {
+        setPixel(x, y, 255, 85, 0, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
       }
     }
   }

@@ -32,28 +32,29 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
 
   const isClockPort = (name: string) =>
     /(^|_)(clk|clock)($|_|[0-9])/i.test(name) && !/(en|enable|rst|reset)/i.test(name);
+
   if (design.isTestbench) {
     const passes = (simulator?.assertionCount ?? 0) - (simulator?.assertionFailures ?? 0);
     return (
       <div className="hardware-bar" style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11.5, fontWeight: 600, color: '#cccccc' }}>
-            Testbench ({design.topEntity})
+          <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-0)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+            TB · {design.topEntity}
           </span>
           <button className="btn btn-primary btn-xs" disabled={!simulator} onClick={() => onRunTestbench(100)}>
-            <Play size={11} /> Run 100 ns
+            <Play size={10} fill="currentColor" /> 100ns
           </button>
           <button className="btn btn-xs" disabled={!simulator} onClick={() => onRunTestbench(500)}>
-            <Play size={11} /> Run 500 ns
+            <Play size={10} /> 500ns
           </button>
           <button className="btn btn-xs" disabled={!simulator} onClick={onResetSim}>
-            <RotateCcw size={11} /> Reset
+            <RotateCcw size={10} /> RST
           </button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {simulator && simulator.assertionCount > 0 && (
             <span className={`pill ${simulator.assertionFailures === 0 ? 'pill-ok' : 'pill-err'}`}>
-              {passes}/{simulator.assertionCount} Passed
+              {passes}/{simulator.assertionCount} PASS
             </span>
           )}
         </div>
@@ -75,14 +76,15 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
           const isTrue = val.toLowerCase() === 'true';
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <button
-                className={`switch-btn ${isTrue ? 'high' : ''}`}
+                className={`dip-btn ${isTrue ? 'high' : ''}`}
                 disabled={!simulator}
                 onClick={() => onSetInput(port.name, isTrue ? 'false' : 'true')}
                 title={`Toggle boolean input ${port.name}`}
               >
-                {isTrue ? 'true' : 'false'}
+                <span className="dip-track"><span className="dip-thumb" /></span>
+                <span>{isTrue ? 'T' : 'F'}</span>
               </button>
             </div>
           );
@@ -91,7 +93,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
         if (port.type.scalarKind === 'enum' && port.type.enumLiterals) {
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <select
                 className="select-compact"
                 disabled={!simulator}
@@ -111,14 +113,15 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
           const isZ = val.toUpperCase() === 'Z';
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <button
-                className={`switch-btn ${isHigh ? 'high' : ''}`}
+                className={`dip-btn ${isHigh ? 'high' : ''}`}
                 disabled={!simulator}
                 onClick={() => onSetInput(port.name, isHigh ? '0' : '1')}
                 title={`Toggle ${port.mode === 'inout' ? 'inout' : 'input'} ${port.name}`}
               >
-                {val}
+                <span className="dip-track"><span className="dip-thumb" /></span>
+                <span>{val}</span>
               </button>
               {port.mode === 'inout' && (
                 <button
@@ -138,7 +141,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
                     onClick={() => onPulseClock(port.name)}
                     title="Send 1 rising clock pulse"
                   >
-                    <Zap size={10} /> Pulse
+                    <Zap size={10} /> CLK
                   </button>
                   <button
                     className={`btn btn-xs ${isPortAuto ? 'btn-primary' : ''}`}
@@ -160,7 +163,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
           const hi = port.type.rangeHigh ?? 2147483647;
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <button
                 className="btn btn-xs"
                 disabled={!simulator || num <= lo}
@@ -168,7 +171,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
               >
                 -
               </button>
-              <span className="mono">{num}</span>
+              <span className="mono" style={{ color: 'var(--ink-0)', fontWeight: 700 }}>{num}</span>
               <button
                 className="btn btn-xs"
                 disabled={!simulator || num >= hi}
@@ -184,9 +187,9 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
           const num = Number(val) || 0;
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num - 0.5))}>-</button>
-              <span className="mono">{num}</span>
+              <span className="mono" style={{ color: 'var(--ink-0)', fontWeight: 700 }}>{num}</span>
               <button className="btn btn-xs" disabled={!simulator} onClick={() => onSetInput(port.name, String(num + 0.5))}>+</button>
             </div>
           );
@@ -199,10 +202,10 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
             : val;
           return (
             <div key={port.name} className="io-chip">
-              <span className="mono" style={{ color: '#9cdcfe' }}>{port.name} ({port.width}b):</span>
+              <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
               <input
                 className="select-compact mono"
-                style={{ width: 92 }}
+                style={{ width: 88 }}
                 aria-label={`Value for ${port.name} (binary or 0x hex)`}
                 defaultValue={hexDisplay}
                 key={`${port.name}_${hexDisplay}`}
@@ -235,7 +238,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
         const bits = val.padStart(port.width, '0').slice(-port.width).split('');
         return (
           <div key={port.name} className="io-chip">
-            <span className="mono" style={{ color: '#9cdcfe' }}>{port.name}:</span>
+            <span className="mono" style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{port.name}</span>
             {bits.map((b, idx) => {
               const toggleBit = () => {
                 const next = [...bits];
@@ -247,7 +250,6 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
                   key={idx}
                   disabled={!simulator}
                   className={`switch-btn ${b === '1' ? 'high' : ''}`}
-                  style={{ minWidth: 20, height: 20, padding: '0 4px', fontSize: 10.5 }}
                   onClick={toggleBit}
                 >
                   {b}
@@ -278,8 +280,20 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
         return (
           <div key={port.name} className="led-pill">
             <span className={`led-dot ${dotCls}`} />
-            <span style={{ color: '#9d9d9d' }}>{port.name}=</span>
-            <span style={{ color: hasErr ? '#f48771' : hasU ? '#dcdcaa' : isZ ? '#c586c0' : isHigh ? '#89d185' : '#cccccc' }}>
+            <span style={{ color: 'var(--ink-2)' }}>{port.name}</span>
+            <span
+              style={{
+                color: hasErr
+                  ? 'var(--logic-x)'
+                  : hasU
+                  ? 'var(--logic-u)'
+                  : isZ
+                  ? 'var(--logic-z)'
+                  : isHigh
+                  ? 'var(--logic-1)'
+                  : 'var(--ink-0)',
+              }}
+            >
               {val}
               {decVal}
             </span>
@@ -294,7 +308,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
         onClick={onResetSim}
         title="Reset simulation state"
       >
-        <RotateCcw size={11} /> Reset
+        <RotateCcw size={10} /> RST
       </button>
     </div>
   );

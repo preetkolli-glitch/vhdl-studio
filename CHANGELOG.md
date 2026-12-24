@@ -2,6 +2,20 @@
 
 All notable changes to **VHDL Studio** are documented in this file.
 
+## [2.0.0] - 2026-12-24
+
+### Changed
+- **Major UI Redesign — TE/BRN-LAB Precision Logic Instrument (Desktop & Android):**
+  - Replaced default VS Code dark / blue accents with an original industrial-instrument design language inspired by **Braun / Dieter Rams**, **Teenage Engineering**, **Surfer Waveform Viewer**, and **KiCad**.
+  - Added 1-tap dual theme switcher: **Carbon OLED** (default dark anodized chassis + OLED scope glass) and **Braun Drafting Paper** (warm daylight vellum drafting table), with syntax highlighting strictly preserving **light purple libraries** and **bright blue core keywords**.
+  - Upgraded typography to 100% offline **Bahnschrift** (DIN-inspired) + **Cascadia Code/Mono** with `tabular-nums` and disabled ligatures so VHDL operators (`<=`, `=>`) always render as crisp ASCII.
+  - Replaced flat switch boxes and status pills with **physical DIP rocker toggle switches**, **recessed jewel LEDs**, **Signal Orange `#ff5500` trigger keycap**, **machined grip splitters**, **indexed Module Rack (`01–12`)**, **optical crosshair `+` schematic graticule**, and **Surfer-style timing scope**.
+  - Upgraded NOT-gate app icon (`build/icon.ico`, `build/icon.png`, Android adaptive + mipmap PNGs) with anodized carbon tile, corner registration ticks, and Signal Orange output terminal dot.
+  - Added `DESIGN.md` documenting strict anti-AI-slop design rules and color/type tokens.
+
+### Fixed
+- Sequential Module Rack numbering (`01–12`), removed overflowing style label from the tab bar so active tab close buttons never clip, guarded narrow-to-wide `middleWidth` resize clamping, auto-recentered Schematic when toggling Scope/Table, corrected Waveform `CH · SAMP` telemetry readout, brightened dark-theme minimap nodes, enabled mobile default word-wrap + scroll fade cue on the macro deck, and wrapped Quick Snippet card descriptions in Manual.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

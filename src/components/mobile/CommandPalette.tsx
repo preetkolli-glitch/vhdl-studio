@@ -32,7 +32,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, commands, 
     <div className="ed-backdrop" onClick={onClose}>
       <div className="ed-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="ed-palette-head">
-          <Search size={14} color="#a1a1aa" />
+          <Search size={14} color="var(--ink-2)" />
           <input
             autoFocus
             type="text"

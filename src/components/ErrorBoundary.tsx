@@ -24,8 +24,8 @@ export class ErrorBoundary extends React.Component<
         <div
           style={{
             padding: 20,
-            background: '#1e1e1e',
-            color: '#d4d4d4',
+            background: 'var(--oled-bg)',
+            color: 'var(--ink-0)',
             height: '100%',
             display: 'flex',
             flexDirection: 'column',
@@ -34,10 +34,10 @@ export class ErrorBoundary extends React.Component<
             alignItems: 'flex-start',
           }}
         >
-          <div style={{ fontWeight: 700, color: '#f48771', fontSize: 13 }}>
+          <div style={{ fontWeight: 700, color: 'var(--logic-x)', fontSize: 13, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {this.props.fallbackTitle ?? 'Recovered from a UI rendering error'}
           </div>
-          <div className="mono" style={{ fontSize: 11.5, color: '#9d9d9d' }}>
+          <div className="mono" style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>
             {this.state.errorMsg}
           </div>
           <button

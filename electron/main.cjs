@@ -23,7 +23,7 @@ function createWindow() {
     height: 900,
     minWidth: 980,
     minHeight: 620,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: '#141311',
     title: 'VHDL Studio',
     icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     autoHideMenuBar: true,

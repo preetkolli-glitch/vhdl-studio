@@ -119,27 +119,31 @@ function renderNotGateRgba(size, roundMask = false) {
 
       const bgDist = roundMask
         ? Math.hypot(px - 128, py - 128) - 118
-        : sdRoundedRect(px, py, 128, 128, 114, 114, 34);
+        : sdRoundedRect(px, py, 128, 128, 114, 114, 28);
       if (bgDist <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - bgDist));
         const isBorder = bgDist > -5;
-        setPixel(x, y, isBorder ? 72 : 30, isBorder ? 76 : 30, isBorder ? 84 : 32, Math.round(aa * 255));
+        setPixel(x, y, isBorder ? 66 : 23, isBorder ? 62 : 22, isBorder ? 54 : 20, Math.round(aa * 255));
       }
-      const dWire = Math.min(sdSegment(px, py, 32, 128, 72, 128), sdSegment(px, py, 198, 128, 224, 128)) - 7.5;
+      const dWire = Math.min(sdSegment(px, py, 30, 128, 70, 128), sdSegment(px, py, 198, 128, 214, 128)) - 7.5;
       if (dWire <= 1) {
-        setPixel(x, y, 212, 212, 212, Math.round(Math.max(0, Math.min(1, 1 - dWire)) * 255));
+        setPixel(x, y, 224, 219, 209, Math.round(Math.max(0, Math.min(1, 1 - dWire)) * 255));
       }
-      const dTri = sdTriangle(px, py, 70, 64, 168, 128, 70, 192);
+      const dTri = sdTriangle(px, py, 68, 64, 166, 128, 68, 192);
       if (dTri <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - dTri));
-        if (dTri > -11) setPixel(x, y, 230, 230, 230, Math.round(aa * 255));
-        else setPixel(x, y, 48, 52, 60, Math.round(aa * 255));
+        if (dTri > -11) setPixel(x, y, 240, 237, 230, Math.round(aa * 255));
+        else setPixel(x, y, 36, 34, 30, Math.round(aa * 255));
       }
-      const dBub = Math.hypot(px - 184, py - 128);
+      const dBub = Math.hypot(px - 182, py - 128);
       if (dBub - 17 <= 1) {
         const aa = Math.max(0, Math.min(1, 1 - (dBub - 17)));
-        if (dBub > 7.5) setPixel(x, y, 230, 230, 230, Math.round(aa * 255));
-        else setPixel(x, y, 30, 30, 32, Math.round(aa * 255));
+        if (dBub > 7.5) setPixel(x, y, 240, 237, 230, Math.round(aa * 255));
+        else setPixel(x, y, 23, 22, 20, Math.round(aa * 255));
+      }
+      const dJewel = Math.hypot(px - 220, py - 128) - 10;
+      if (dJewel <= 1) {
+        setPixel(x, y, 255, 85, 0, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
       }
     }
   }

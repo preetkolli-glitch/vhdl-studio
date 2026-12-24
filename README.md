@@ -1,6 +1,6 @@
 # VHDL Studio
 
-A simple, offline-ready desktop app for writing VHDL, compiling it with clear error tips, and seeing your code come alive as logic gates, switches, LEDs, waveforms, and truth tables.
+A precision, offline-ready VHDL compiler, IEEE simulator, and live logic-gate instrument — designed like a modern hardware lab scope, not a cluttered IDE. Available for **Windows** and **Android**.
 
 ---
 
@@ -10,11 +10,11 @@ No coding tools or setup commands needed — just download the file for your dev
 
 | Platform | Option | Download | For use |
 | --- | --- | --- | --- |
-| **Windows** | **Installer (Recommended)** | [VHDL-Studio-Setup-1.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-Setup-1.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
-| **Windows** | **Portable (No Install)** | [VHDL-Studio-1.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0-Portable.exe) | Runs directly from any folder or USB drive |
-| **Android** | **Mobile App (APK)** | [VHDL-Studio-1.0.0.apk](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v1.0.0/VHDL-Studio-1.0.0.apk) | Lightweight offline phone app (~294 KB, Android 7.0+) |
+| **Windows** | **Installer (Recommended)** | [VHDL-Studio-Setup-2.0.0.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v2.0.0/VHDL-Studio-Setup-2.0.0.exe) | Installs on your PC with a Desktop & Start Menu shortcut |
+| **Windows** | **Portable (No Install)** | [VHDL-Studio-2.0.0-Portable.exe](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v2.0.0/VHDL-Studio-2.0.0-Portable.exe) | Runs directly from any folder or USB drive |
+| **Android** | **Mobile App (APK)** | [VHDL-Studio-2.0.0.apk](https://github.com/preetkolli-glitch/vhdl-studio/releases/download/v2.0.0/VHDL-Studio-2.0.0.apk) | Lightweight offline phone app (~294 KB, Android 7.0+) |
 
-You can also browse all downloads on the [v1.0.0 Releases page](https://github.com/preetkolli-glitch/vhdl-studio/releases/tag/v1.0.0).
+You can also browse all downloads on the [v2.0.0 Releases page](https://github.com/preetkolli-glitch/vhdl-studio/releases/tag/v2.0.0).
 
 ### 3-Step Setup
 
@@ -36,6 +36,13 @@ You can also browse all downloads on the [v1.0.0 Releases page](https://github.c
 - **Snappy & offline**: ~294 KB APK built directly with Android SDK Tools, multi-tab independent circuits, haptics, hardware Back support, and the same NOT-gate icon.
 
 ---
+
+## What's New in v2.0.0
+
+- **TE/BRN-LAB Precision Instrument Redesign** (Desktop & Android): inspired by Braun / Dieter Rams, Teenage Engineering, Surfer, and KiCad — warm anodized carbon chassis, deep OLED scope glass, Signal Orange `Compile` trigger, Phosphor Green energized traces, physical **DIP rocker toggle switches**, **jewel LEDs**, optical **crosshair `+` graticule**, and DIN-inspired `Bahnschrift` + `Cascadia Mono` typography.
+- **1-Tap Dual Theme**: switch instantly between **Carbon OLED** (dark scope) and **Braun Paper** (warm daylight drafting table).
+- **Upgraded Machined NOT-Gate Icon**: anodized dark tile with corner registration ticks and a Signal Orange output terminal dot.
+- **Refined Desktop & Mobile Details**: sequential `01–12` Module Rack, auto-fitting Schematic when opening Scope/Table, ASCII-crisp VHDL operators (`<=`, `=>`), bright OLED minimap radar, wrapped mobile comments, and `CH · SAMP` scope telemetry.
 
 ## What You Can Do
 

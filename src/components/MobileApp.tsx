@@ -76,6 +76,8 @@ interface MobileAppProps {
   onSaveFile: () => void;
   onShareCode: () => void;
   onSetSelectedEntity: (entity: string) => void;
+  theme: 'carbon' | 'paper';
+  onToggleTheme: () => void;
 }
 
 const SYMBOL_KEYS: { label: string; insert: string; back?: number }[] = [
@@ -153,6 +155,8 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   onSaveFile,
   onShareCode,
   onSetSelectedEntity,
+  theme,
+  onToggleTheme,
 }) => {
   // Clean 4-screen mobile EDA IA: Projects · Editor · Problems · Schematic
   const [screen, setScreen] = useState<MobileScreen>('editor');
@@ -179,9 +183,10 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   });
   const [lineWrap, setLineWrap] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('vhdl_mobile_line_wrap') === '1';
+      const saved = localStorage.getItem('vhdl_mobile_line_wrap');
+      return saved === null ? true : saved === '1';
     } catch {
-      return false;
+      return true;
     }
   });
   const [keepScreenOn, setKeepScreenOn] = useState(false);
@@ -421,6 +426,12 @@ export const MobileApp: React.FC<MobileAppProps> = ({
     { id: 'save', label: 'Save .vhd File...', detail: 'File', run: onSaveFile },
     { id: 'new-tab', label: 'New Independent Circuit', detail: '+', run: () => { onNewTab(); setScreen('editor'); } },
     { id: 'blank', label: 'Reset Current Tab to Blank', detail: 'Clear', run: onResetBlank },
+    {
+      id: 'theme',
+      label: `Switch Theme to ${theme === 'carbon' ? 'Braun Paper' : 'Carbon OLED'}`,
+      detail: theme === 'carbon' ? 'Light' : 'Dark',
+      run: onToggleTheme,
+    },
     { id: 'rotate', label: landscapeLocked ? 'Unlock Screen Rotation' : 'Lock Landscape for Schematic', detail: 'Display', run: toggleLandscapeLock },
     { id: 'wrap', label: `Word Wrap: ${lineWrap ? 'On' : 'Off'}`, detail: 'Editor', run: toggleWrap },
     { id: 'font-inc', label: 'Increase Editor Font', detail: `${fontSize}px`, run: () => updateFontSize(fontSize + 1) },
@@ -752,7 +763,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
             {/* Signal / Gate search & path highlight bar */}
             {inspectTab === 'gates' && signalSearchOpen && (
               <div className="ed-search-bar">
-                <Search size={13} color="#71717a" />
+                <Search size={13} color="var(--ink-2)" />
                 <input
                   autoFocus
                   type="text"
@@ -809,7 +820,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
             <div className="ed-canvas-host">
               {totalErrors > 0 ? (
                 <div className="ed-empty">
-                  <AlertCircle size={28} color="#f44747" strokeWidth={1.6} />
+                  <AlertCircle size={28} color="var(--logic-x)" strokeWidth={1.6} />
                   <div className="ed-empty-title">Schematic unavailable</div>
                   <div className="ed-empty-sub">
                     Fix {totalErrors} compile {totalErrors === 1 ? 'error' : 'errors'} to generate the circuit diagram.
@@ -826,7 +837,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
               ) : inspectTab === 'gates' ? (
                 liveSchematic.isEmpty || liveSchematic.nodes.length === 0 ? (
                   <div className="ed-empty">
-                    <Cpu size={28} color="#71717a" strokeWidth={1.5} />
+                    <Cpu size={28} color="var(--ink-2)" strokeWidth={1.5} />
                     <div className="ed-empty-title">No schematic blocks</div>
                     <div className="ed-empty-sub">
                       {activeTab.compileResult.design.isTestbench
@@ -894,16 +905,16 @@ export const MobileApp: React.FC<MobileAppProps> = ({
             className={`ed-nav-btn ${screen === 'projects' ? 'active' : ''}`}
             onClick={() => setScreen('projects')}
           >
-            <Folder size={17} strokeWidth={1.8} />
-            <span>Projects</span>
+            <Folder size={16} strokeWidth={1.8} />
+            <span>Rack</span>
           </button>
           <button
             type="button"
             className={`ed-nav-btn ${screen === 'editor' ? 'active' : ''}`}
             onClick={() => setScreen('editor')}
           >
-            <Code2 size={17} strokeWidth={1.8} />
-            <span>Editor</span>
+            <Code2 size={16} strokeWidth={1.8} />
+            <span>Code</span>
           </button>
           <button
             type="button"
@@ -911,18 +922,18 @@ export const MobileApp: React.FC<MobileAppProps> = ({
             onClick={() => setScreen('problems')}
           >
             <span className="ed-nav-icon-wrap">
-              <AlertCircle size={17} strokeWidth={1.8} />
+              <AlertCircle size={16} strokeWidth={1.8} />
               {totalErrors > 0 && <span className="ed-nav-badge">{totalErrors > 9 ? '9+' : totalErrors}</span>}
             </span>
-            <span>Problems</span>
+            <span>Diag</span>
           </button>
           <button
             type="button"
             className={`ed-nav-btn ${screen === 'schematic' ? 'active' : ''}`}
             onClick={() => setScreen('schematic')}
           >
-            <Cpu size={17} strokeWidth={1.8} />
-            <span>Schematic</span>
+            <Cpu size={16} strokeWidth={1.8} />
+            <span>Scope</span>
           </button>
         </nav>
       )}

@@ -4,21 +4,31 @@
     android:height="108dp"
     android:viewportWidth="256"
     android:viewportHeight="256">
-    <!-- Adaptive icon safe zone centered NOT gate (matches desktop app icon) -->
+    <!-- Machined NOT-gate instrument emblem with Signal Orange energized output terminal -->
     <path
-        android:pathData="M56,128 L88,128 M178,128 L200,128"
-        android:strokeColor="#d4d4d4"
+        android:pathData="M56,128 L86,128 M178,128 L194,128"
+        android:strokeColor="#d8d4cb"
         android:strokeLineCap="round"
         android:strokeWidth="12" />
     <path
-        android:fillColor="#2d2d30"
-        android:pathData="M88,82 L156,128 L88,174 Z"
-        android:strokeColor="#e6e6e6"
+        android:fillColor="#24221e"
+        android:pathData="M86,80 L154,128 L86,176 Z"
+        android:strokeColor="#f0ede6"
         android:strokeLineJoin="round"
         android:strokeWidth="11" />
     <path
-        android:fillColor="#1e1e1e"
-        android:pathData="M167,117 A11,11 0 1,1 166.99,117 Z"
-        android:strokeColor="#e6e6e6"
+        android:fillColor="#171614"
+        android:pathData="M166,117 A11,11 0 1,1 165.99,117 Z"
+        android:strokeColor="#f0ede6"
         android:strokeWidth="10" />
+    <!-- Signature Signal Orange live output jewel -->
+    <path
+        android:fillColor="#ff5500"
+        android:pathData="M199,120 A8,8 0 1,1 198.99,120 Z" />
+    <!-- Subtle instrument registration ticks -->
+    <path
+        android:pathData="M62,62 L74,62 M62,62 L62,74 M194,62 L182,62 M194,62 L194,74 M62,194 L74,194 M62,194 L62,182 M194,194 L182,194 M194,194 L194,182"
+        android:strokeColor="#4d483f"
+        android:strokeLineCap="square"
+        android:strokeWidth="5" />
 </vector>

@@ -144,7 +144,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             Templates & Lab Examples
           </div>
           <div className="ed-search-wrap">
-            <Search size={13} color="#71717a" />
+            <Search size={13} color="var(--ink-2)" />
             <input
               type="text"
               className="ed-search-input"

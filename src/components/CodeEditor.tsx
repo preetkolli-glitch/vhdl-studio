@@ -31,69 +31,72 @@ interface CodeEditorProps {
   mobileMode?: boolean;
 }
 
-// Simple, clean syntax colors: light purple libraries, bright blue core keywords
+// Theme-adaptive syntax colors: light purple libraries, bright blue core keywords (user invariant preserved!)
 const vhdlHighlight = HighlightStyle.define([
-  { tag: tags.namespace, color: '#cba6f7', fontWeight: '500' },
-  { tag: tags.keyword, color: '#4fc1ff', fontWeight: '600' },
-  { tag: tags.typeName, color: '#9cdcfe' },
-  { tag: tags.variableName, color: '#d4d4d4' },
-  { tag: tags.string, color: '#ce9178' },
-  { tag: tags.number, color: '#b5cea8' },
-  { tag: tags.comment, color: '#6a9955', fontStyle: 'italic' },
-  { tag: tags.operator, color: '#d4d4d4' },
-  { tag: tags.attributeName, color: '#d4d4d4' },
-  { tag: tags.punctuation, color: '#9d9d9d' },
+  { tag: tags.namespace, color: 'var(--syntax-lib)', fontWeight: '600' },
+  { tag: tags.keyword, color: 'var(--syntax-kw)', fontWeight: '600' },
+  { tag: tags.typeName, color: 'var(--syntax-type)' },
+  { tag: tags.variableName, color: 'var(--ink-0)' },
+  { tag: tags.string, color: 'var(--syntax-str)' },
+  { tag: tags.number, color: 'var(--syntax-num)' },
+  { tag: tags.comment, color: 'var(--syntax-cmt)', fontStyle: 'italic' },
+  { tag: tags.operator, color: 'var(--ink-1)' },
+  { tag: tags.attributeName, color: 'var(--ink-1)' },
+  { tag: tags.punctuation, color: 'var(--syntax-punct)' },
 ]);
 
-const vscodeDarkTheme = EditorView.theme(
-  {
-    '&': {
-      backgroundColor: '#1e1e1e',
-      color: '#d4d4d4',
-      height: '100%',
-    },
-    '.cm-scroller': {
-      overflow: 'auto',
-      WebkitOverflowScrolling: 'touch',
-    },
-    '.cm-content': {
-      caretColor: '#aeafad',
-      padding: '8px 0 64px 0',
-      fontFamily: 'var(--font-mono)',
-      fontVariantLigatures: 'none',
-    },
-    '.cm-gutters': {
-      backgroundColor: '#1e1e1e',
-      color: '#858585',
-      borderRight: '1px solid #2b2b2b',
-    },
-    '.cm-activeLineGutter': {
-      backgroundColor: '#1e1e1e',
-      color: '#c6c6c6',
-    },
-    '.cm-activeLine': {
-      backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    },
-    '.cm-cursor': {
-      borderLeftColor: '#aeafad',
-      borderLeftWidth: '1.5px',
-    },
-    '&.cm-focused .cm-selectionBackground, ::selection': {
-      backgroundColor: '#264f78',
-    },
-    '.cm-tooltip': {
-      backgroundColor: '#252526',
-      border: '1px solid #454545',
-      color: '#cccccc',
-      borderRadius: '4px',
-    },
-    '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-      backgroundColor: '#094771',
-      color: '#ffffff',
-    },
+const instrumentEditorTheme = EditorView.theme({
+  '&': {
+    backgroundColor: 'var(--editor-bg)',
+    color: 'var(--ink-0)',
+    height: '100%',
   },
-  { dark: true }
-);
+  '.cm-scroller': {
+    overflow: 'auto',
+    WebkitOverflowScrolling: 'touch',
+  },
+  '.cm-content': {
+    caretColor: 'var(--trigger)',
+    padding: '10px 0 64px 0',
+    fontFamily: 'var(--font-mono)',
+    fontVariantLigatures: 'none',
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--chassis-0)',
+    color: 'var(--ink-2)',
+    borderRight: '1px solid var(--seam)',
+  },
+  '.cm-activeLineGutter': {
+    backgroundColor: 'var(--chassis-1)',
+    color: 'var(--trigger)',
+    fontWeight: '700',
+  },
+  '.cm-activeLine': {
+    backgroundColor: 'var(--cm-active-line)',
+  },
+  '.cm-cursor': {
+    borderLeftColor: 'var(--trigger)',
+    borderLeftWidth: '2px',
+  },
+  '&.cm-focused .cm-selectionBackground, ::selection': {
+    backgroundColor: 'var(--cm-sel)',
+  },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--chassis-1)',
+    border: '1px solid var(--seam-hi)',
+    color: 'var(--ink-0)',
+    borderRadius: '3px',
+  },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+    backgroundColor: 'var(--chassis-3)',
+    color: 'var(--ink-0)',
+  },
+  '.cm-matchingBracket': {
+    backgroundColor: 'var(--trigger-glow)',
+    outline: '1px solid var(--trigger)',
+    color: 'var(--ink-0)',
+  },
+});
 
 function buildFontTheme(fontSize?: number) {
   return fontSize
@@ -150,7 +153,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
             () => diagsRef.current,
             (fix) => fixRef.current(fix)
           ),
-          vscodeDarkTheme,
+          instrumentEditorTheme,
           fontCompartmentRef.current.of(buildFontTheme(fontSizeRef.current)),
           wrapCompartmentRef.current.of(lineWrapRef.current ? EditorView.lineWrapping : []),
           mobileMode

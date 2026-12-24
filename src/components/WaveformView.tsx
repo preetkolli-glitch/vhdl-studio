@@ -151,7 +151,7 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
 
   const handleExportVcd = () => {
     const lines: string[] = [
-      '$version VHDL Studio 1.0.0 $end',
+      '$version VHDL Studio 2.0.0 $end',
       '$timescale 1fs $end',
       `$scope module ${design.topEntity || 'top'} $end`,
     ];
@@ -192,42 +192,43 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
 
   const valueColor = (v: string): string => {
     const up = v.toUpperCase();
-    if (up === '1' || up === 'H' || up === 'TRUE') return '#89d185';
-    if (up.length > 0 && [...up].every((c) => c === 'Z')) return '#c586c0';
-    if (up.includes('X') || up.includes('W')) return '#f48771';
-    if (up.includes('U')) return '#dcdcaa';
-    return '#9cdcfe';
+    if (up === '1' || up === 'H' || up === 'TRUE') return 'var(--logic-1)';
+    if (up.length > 0 && [...up].every((c) => c === 'Z')) return 'var(--logic-z)';
+    if (up.includes('X') || up.includes('W')) return 'var(--logic-x)';
+    if (up.includes('U')) return 'var(--logic-u)';
+    return 'var(--logic-bus)';
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#1e1e1e' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--oled-bg)' }}>
       <div
         style={{
           padding: '4px 10px',
-          background: '#252526',
-          borderBottom: '1px solid #333333',
+          background: 'var(--chassis-1)',
+          borderBottom: '1px solid var(--seam)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          fontSize: 11,
-          color: '#9d9d9d',
+          fontSize: 10.5,
+          fontFamily: 'var(--font-mono)',
+          color: 'var(--ink-2)',
           flexWrap: 'wrap',
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span>{samples.length} samples</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span>{signalRows.length} CH · {samples.length} SAMP</span>
           {truncated && (
             <span
               className="pill pill-warn"
               title="Waveform recording reached the 2,500-sample cap; later transitions are not shown."
             >
-              <AlertTriangle size={10} /> Capped at 2,500
+              <AlertTriangle size={10} /> CAP 2500
             </span>
           )}
-          <span className="mono" style={{ color: '#9cdcfe' }}>
-            @ {activeSample.timeLabel}
+          <span className="mono" style={{ color: 'var(--logic-1)', fontWeight: 700 }}>
+            T {activeSample.timeLabel}
           </span>
         </div>
 
@@ -285,16 +286,16 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
           style={{
             width: labelW,
             minWidth: labelW,
-            background: '#1e1e1e',
-            borderRight: '1px solid #333333',
+            background: 'var(--chassis-0)',
+            borderRight: '1px solid var(--seam-hi)',
             overflow: 'hidden',
           }}
         >
           <svg width={labelW} height={chartH} style={{ display: 'block' }}>
-            <rect x={0} y={0} width={labelW} height={26} fill="#252526" />
-            <line x1={0} y1={26} x2={labelW} y2={26} stroke="#333333" />
-            <text x={10} y={17} fill="#9d9d9d" fontSize="10.5" fontWeight="700">
-              SIGNAL
+            <rect x={0} y={0} width={labelW} height={26} fill="var(--chassis-1)" />
+            <line x1={0} y1={26} x2={labelW} y2={26} stroke="var(--seam)" />
+            <text x={10} y={17} fill="var(--ink-2)" fontSize="9.5" fontWeight="700" fontFamily="var(--font-mono)" letterSpacing="0.08em">
+              CHANNEL
             </text>
             {signalRows.map(({ id, info }, rIdx) => {
               const topY = 28 + rIdx * rowH;
@@ -307,12 +308,12 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
               const dispName = showInternal ? info.fullName : info.name;
               return (
                 <g key={id}>
-                  <line x1={0} y1={topY + rowH} x2={labelW} y2={topY + rowH} stroke="#262626" />
-                  <text x={10} y={topY + 15} fill="#d4d4d4" fontSize="11" fontWeight="600">
+                  <line x1={0} y1={topY + rowH} x2={labelW} y2={topY + rowH} stroke="var(--seam)" />
+                  <text x={10} y={topY + 15} fill="var(--ink-0)" fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">
                     {dispName.length > 17 ? `${dispName.slice(0, 16)}…` : dispName}
                   </text>
-                  <text x={10} y={topY + 28} fill="#858585" fontSize="9.5" fontFamily="var(--font-mono)">
-                    {modeTag} = <tspan fill={valueColor(rawVal)}>{shortVal}</tspan>
+                  <text x={10} y={topY + 28} fill="var(--ink-2)" fontSize="9" fontFamily="var(--font-mono)">
+                    {modeTag} · <tspan fill={valueColor(rawVal)} fontWeight="700">{shortVal}</tspan>
                   </text>
                 </g>
               );
@@ -320,15 +321,15 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
           </svg>
         </div>
 
-        {/* Scrollable virtualized trace canvas */}
+        {/* Scrollable virtualized OLED scope trace canvas */}
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
-          style={{ flex: 1, overflow: 'auto', minHeight: 0 }}
+          style={{ flex: 1, overflow: 'auto', minHeight: 0, background: 'var(--oled-bg)' }}
         >
           <svg width={totalTraceW} height={chartH} style={{ display: 'block' }}>
-            <rect x={0} y={0} width={totalTraceW} height={26} fill="#252526" />
-            <line x1={0} y1={26} x2={totalTraceW} y2={26} stroke="#333333" />
+            <rect x={0} y={0} width={totalTraceW} height={26} fill="var(--chassis-1)" />
+            <line x1={0} y1={26} x2={totalTraceW} y2={26} stroke="var(--seam)" />
 
             {visibleIndices.map((i) => {
               const samp = samples[i];
@@ -341,15 +342,23 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
                     y={0}
                     width={colW}
                     height={chartH}
-                    fill={isHovered ? 'rgba(255, 255, 255, 0.05)' : 'transparent'}
+                    fill={isHovered ? 'rgba(255, 85, 0, 0.08)' : 'transparent'}
                   />
-                  <line x1={x} y1={0} x2={x} y2={chartH} stroke="#2b2b2b" strokeDasharray="3 3" />
+                  <line
+                    x1={x}
+                    y1={0}
+                    x2={x}
+                    y2={chartH}
+                    stroke={isHovered ? 'var(--trigger)' : 'var(--graticule-color)'}
+                    strokeDasharray={isHovered ? undefined : '2 4'}
+                  />
                   <text
                     x={x + colW / 2}
                     y={17}
                     textAnchor="middle"
-                    fill={isHovered ? '#ffffff' : '#858585'}
+                    fill={isHovered ? 'var(--trigger)' : 'var(--ink-2)'}
                     fontSize="9.5"
+                    fontWeight={isHovered ? '700' : '500'}
                     fontFamily="var(--font-mono)"
                   >
                     {samp.timeLabel}
@@ -373,7 +382,7 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
               if (isSingleBit) {
                 return (
                   <g key={id} pointerEvents="none">
-                    <line x1={0} y1={topY + rowH} x2={totalTraceW} y2={topY + rowH} stroke="#262626" />
+                    <line x1={0} y1={topY + rowH} x2={totalTraceW} y2={topY + rowH} stroke="var(--graticule-color)" />
                     {visibleIndices.map((i) => {
                       const x = i * colW;
                       const v = (samples[i].values[id] ?? 'U').toUpperCase();
@@ -388,14 +397,14 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
                       const prevY = toY(prevV);
                       const color =
                         v === '1' || v === 'H' || v === 'TRUE'
-                          ? '#4caf50'
+                          ? 'var(--logic-1)'
                           : v === '0' || v === 'L' || v === 'FALSE'
-                          ? '#6e7681'
+                          ? 'var(--logic-0)'
                           : v === 'Z'
-                          ? '#c586c0'
+                          ? 'var(--logic-z)'
                           : v === 'X' || v === 'W'
-                          ? '#f44747'
-                          : '#cca700';
+                          ? 'var(--logic-x)'
+                          : 'var(--logic-u)';
 
                       return (
                         <g key={i}>
@@ -440,14 +449,14 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
                     const hasErr = up.includes('X') || up.includes('W');
                     const hasU = up.includes('U');
                     const allZ = up.length > 0 && [...up].every((c) => c === 'Z');
-                    const stroke = hasErr ? '#f44747' : hasU ? '#cca700' : allZ ? '#c586c0' : '#569cd6';
+                    const stroke = hasErr ? 'var(--logic-x)' : hasU ? 'var(--logic-u)' : allZ ? 'var(--logic-z)' : 'var(--logic-bus)';
                     const fill = hasErr
-                      ? 'rgba(244, 71, 71, 0.1)'
+                      ? 'var(--logic-x-dim)'
                       : hasU
-                      ? 'rgba(204, 167, 0, 0.1)'
+                      ? 'var(--logic-u-dim)'
                       : allZ
-                      ? 'rgba(197, 134, 192, 0.1)'
-                      : 'rgba(86, 156, 214, 0.1)';
+                      ? 'var(--logic-z-dim)'
+                      : 'var(--logic-bus-dim)';
                     const lx = run.hasPrevSame ? x0 : x0 + 6;
                     const rx = run.hasNextSame ? x1 : x1 - 6;
                     const pts = `${run.hasPrevSame ? x0 : x0 + 2},${midY} ${lx},${hiY} ${rx},${hiY} ${run.hasNextSame ? x1 : x1 - 2},${midY} ${rx},${loY} ${lx},${loY}`;
@@ -463,8 +472,9 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
                           x={(x0 + x1) / 2}
                           y={midY + 3.5}
                           textAnchor="middle"
-                          fill="#d4d4d4"
+                          fill="var(--ink-0)"
                           fontSize="9.5"
+                          fontWeight="600"
                           fontFamily="var(--font-mono)"
                         >
                           {text}

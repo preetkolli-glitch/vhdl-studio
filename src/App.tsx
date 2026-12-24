@@ -10,10 +10,12 @@ import {
   Download,
   FilePlus2,
   FolderOpen,
+  Moon,
   PanelLeft,
   Play,
   Plus,
   Share2,
+  Sun,
   Table2,
   Wifi,
   WifiOff,
@@ -279,7 +281,27 @@ export function App() {
   const [isMobileLayout, setIsMobileLayout] = useState<boolean>(
     typeof window !== 'undefined' ? isAndroidApp() || window.innerWidth <= 820 : false
   );
+  const [theme, setTheme] = useState<'carbon' | 'paper'>(() => {
+    try {
+      return localStorage.getItem('vhdl_studio_theme_v2') === 'paper' ? 'paper' : 'carbon';
+    } catch {
+      return 'carbon';
+    }
+  });
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('vhdl_studio_theme_v2', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === 'carbon' ? 'paper' : 'carbon'));
+  }, []);
   const [swUpdateAvailable, setSwUpdateAvailable] = useState<boolean>(false);
 
   const simsRef = useRef<Map<string, SimEntry>>(new Map());
@@ -359,9 +381,10 @@ export function App() {
     const clampSizes = () => {
       const totalW = workbenchRef.current?.clientWidth ?? window.innerWidth;
       const effLeft = examplesOpen ? Math.min(leftWidth, Math.max(150, totalW - 560)) : 0;
-      const maxMid = Math.max(260, totalW - effLeft - 280);
+      const maxMid = Math.max(320, totalW - effLeft - 320);
       if (examplesOpen && effLeft !== leftWidth) setLeftWidth(effLeft);
       if (middleWidth > maxMid) setMiddleWidth(maxMid);
+      else if (totalW >= 1200 && middleWidth < 400) setMiddleWidth(DEFAULT_MID_W);
       const rightH = rightPaneRef.current?.clientHeight;
       if (rightH && rightH > 320) {
         const maxBottom = Math.max(120, rightH - 220);
@@ -1144,6 +1167,8 @@ export function App() {
           onSaveFile={() => void handleSaveVhd()}
           onShareCode={() => void handleShareCode()}
           onSetSelectedEntity={handleSetSelectedEntity}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
         <input
           ref={fileInputRef}
@@ -1158,26 +1183,27 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {/* Slim Top Toolbar */}
+      {/* Machined Instrument Top Deck */}
       <header className="topbar">
         <div className="brand">
           <button
             className={`btn btn-ghost ${examplesOpen ? 'active-toggle' : ''}`}
             onClick={() => setExamplesOpen((v) => !v)}
-            title="Toggle Examples Library (Ctrl+B)"
+            title="Toggle Module Cartridge Rack (Ctrl+B)"
           >
-            <PanelLeft size={15} /> Examples
+            <PanelLeft size={14} /> Rack
           </button>
 
           <div className="brand-title">
-            <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true">
-              <rect width="64" height="64" rx="10" fill="#1e1e1e" stroke="#454545" strokeWidth="3" />
-              <line x1="6" y1="32" x2="18" y2="32" stroke="#d4d4d4" strokeWidth="4" />
-              <polygon points="18,16 42,32 18,48" fill="#2d2d30" stroke="#e5e5e5" strokeWidth="4" />
-              <circle cx="47" cy="32" r="5" fill="#1e1e1e" stroke="#e5e5e5" strokeWidth="4" />
-              <line x1="52" y1="32" x2="60" y2="32" stroke="#d4d4d4" strokeWidth="4" />
+            <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true">
+              <rect width="64" height="64" rx="8" fill="#171614" stroke="#423e36" strokeWidth="2.5" />
+              <line x1="6" y1="32" x2="17" y2="32" stroke="#e0dbd1" strokeWidth="3.5" />
+              <polygon points="17,15 41,32 17,49" fill="#24221e" stroke="#f0ede6" strokeWidth="3.5" strokeLinejoin="round" />
+              <circle cx="46" cy="32" r="4.5" fill="#171614" stroke="#f0ede6" strokeWidth="3.5" />
+              <circle cx="56" cy="32" r="3.5" fill="#ff5500" />
             </svg>
             <span>VHDL Studio</span>
+            <span className="brand-model-tag">HDL-02</span>
           </div>
 
           {activeTab.compileResult.design.availableEntities.length > 1 && (
@@ -1203,37 +1229,43 @@ export function App() {
               onClick={() => window.location.reload()}
               title="A cached offline update is ready"
             >
-              Update ready — Reload
+              Update Ready
             </button>
           )}
           {toast && <span className="pill">{toast}</span>}
 
-          <button className="btn btn-primary" onClick={handleCompileNow} title="Compile & Simulate (F5 / Ctrl+Enter)">
-            <Play size={13} /> Compile
-          </button>
-
           <button
             className={`btn btn-ghost ${activeBottomTool === 'waveform' ? 'active-toggle' : ''}`}
             onClick={() => toggleBottomTool('waveform')}
-            title="Show/hide Timing Waveform below the Schematic"
+            title="Show/hide Timing Scope below the Schematic"
           >
-            <Activity size={14} /> Waveform
+            <Activity size={13} /> Scope
           </button>
 
           <button
             className={`btn btn-ghost ${activeBottomTool === 'truth' ? 'active-toggle' : ''}`}
             onClick={() => toggleBottomTool('truth')}
-            title="Show/hide Truth Table below the Schematic"
+            title="Show/hide Truth Table Datasheet below the Schematic"
           >
-            <Table2 size={14} /> Truth Table
+            <Table2 size={13} /> Table
           </button>
 
           <button
             className={`btn btn-ghost ${guideOpen ? 'active-toggle' : ''}`}
             onClick={() => setGuideOpen((v) => !v)}
-            title="Roll out/in Coding Guide, Snippets & IEEE Libraries"
+            title="Roll out/in HDL Reference Manual & IEEE Libraries"
           >
-            <BookOpen size={14} /> Guide
+            <BookOpen size={13} /> Manual
+          </button>
+
+          <button
+            className="btn btn-ghost"
+            onClick={toggleTheme}
+            title={`Switch to ${theme === 'carbon' ? 'Braun Paper' : 'Carbon OLED'} theme`}
+            aria-label="Toggle instrument theme"
+          >
+            {theme === 'carbon' ? <Sun size={13} /> : <Moon size={13} />}
+            {theme === 'carbon' ? 'Paper' : 'OLED'}
           </button>
 
           {/* Clean File Menu */}
@@ -1243,7 +1275,7 @@ export function App() {
               onClick={() => setFileMenuOpen((v) => !v)}
               aria-expanded={fileMenuOpen}
             >
-              File <ChevronDown size={13} />
+              File <ChevronDown size={12} />
             </button>
             {fileMenuOpen && (
               <div className="dropdown-menu">
@@ -1273,6 +1305,10 @@ export function App() {
             )}
           </div>
 
+          <button className="btn btn-primary" onClick={handleCompileNow} title="Compile & Simulate (F5 / Ctrl+Enter)">
+            <Play size={12} fill="currentColor" /> Compile
+          </button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -1295,30 +1331,42 @@ export function App() {
           }}
         >
           <div className="pane-header">
-            <span>Examples Library</span>
-            <span style={{ fontSize: 10, color: '#858585' }}>{VHDL_EXAMPLES.length}</span>
+            <span>Module Rack</span>
+            <span className="mono" style={{ fontSize: 9.5, color: 'var(--ink-2)' }}>
+              {String(VHDL_EXAMPLES.length).padStart(2, '0')} MOD
+            </span>
           </div>
           <div className="pane-body">
-            {categories.map((cat) => {
-              const items = VHDL_EXAMPLES.filter((e) => e.category === cat);
-              return (
-                <div key={cat}>
-                  <div className="example-cat">{cat}</div>
-                  {items.map((ex) => (
-                    <button
-                      key={ex.id}
-                      className={`example-item ${activeTab.activeExampleId === ex.id ? 'active' : ''}`}
-                      onClick={() => handleSelectExample(ex.id)}
-                    >
-                      <div className="example-title">
-                        <span>{ex.title}</span>
-                      </div>
-                      <div className="example-desc">{ex.description}</div>
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
+            {(() => {
+              let rackIdx = 0;
+              return categories.map((cat) => {
+                const items = VHDL_EXAMPLES.filter((e) => e.category === cat);
+                return (
+                  <div key={cat}>
+                    <div className="example-cat">{cat}</div>
+                    {items.map((ex) => {
+                      rackIdx++;
+                      return (
+                        <button
+                          key={ex.id}
+                          className={`example-item ${activeTab.activeExampleId === ex.id ? 'active' : ''}`}
+                          onClick={() => handleSelectExample(ex.id)}
+                        >
+                          <span className="example-idx">{String(rackIdx).padStart(2, '0')}</span>
+                          <div>
+                            <div className="example-title">
+                              <span>{ex.title}</span>
+                              {activeTab.activeExampleId === ex.id && <span className="led-pip orange" />}
+                            </div>
+                            <div className="example-desc">{ex.description}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              });
+            })()}
           </div>
         </aside>
 
@@ -1389,9 +1437,6 @@ export function App() {
             >
               <Plus size={14} />
             </button>
-            <span className="tab-meta" title="Detected coding style">
-              {activeTab.compileResult.guidance.detectedStyle}
-            </span>
           </div>
 
           <CodeEditor
@@ -1423,7 +1468,7 @@ export function App() {
               onClick={() => setConsoleOpen((v) => !v)}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                Compiler & Diagnostic Console
+                Diagnostic Telemetry
                 <span className={`pill ${visibleErrorCount === 0 && !simError ? 'pill-ok' : 'pill-err'}`}>
                   {visibleErrorCount + (simError ? 1 : 0)} err
                 </span>
@@ -1441,13 +1486,13 @@ export function App() {
                 {!isRunCompletelyClean && (
                   <>
                     {simError && (
-                      <div className="diag-item" style={{ color: '#f48771' }}>
+                      <div className="diag-item" style={{ color: 'var(--logic-x)' }}>
                         <span>Simulator Init Error: {simError}</span>
                       </div>
                     )}
 
                     {sim?.runtimeError && (
-                      <div className="diag-item" style={{ color: '#f48771' }}>
+                      <div className="diag-item" style={{ color: 'var(--logic-x)' }}>
                         <span>Runtime Halt: {sim.runtimeError}</span>
                       </div>
                     )}
@@ -1461,17 +1506,17 @@ export function App() {
                         <div style={{ flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             {d.severity === 'error' ? (
-                              <AlertCircle size={13} color="#f44747" />
+                              <AlertCircle size={13} color="var(--logic-x)" />
                             ) : (
-                              <AlertTriangle size={13} color="#cca700" />
+                              <AlertTriangle size={13} color="var(--logic-u)" />
                             )}
-                            <span className="mono" style={{ fontSize: 11, color: '#858585' }}>
-                              Ln {d.span.line}:{d.span.col} [{d.code}]
+                            <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-2)' }}>
+                              L{d.span.line}:{d.span.col} [{d.code}]
                             </span>
                             <span
                               style={{
-                                color: d.severity === 'error' ? '#f48771' : '#dcdcaa',
-                                fontWeight: 500,
+                                color: d.severity === 'error' ? 'var(--logic-x)' : 'var(--logic-u)',
+                                fontWeight: 600,
                               }}
                             >
                               {d.message}
@@ -1496,21 +1541,21 @@ export function App() {
                     ))}
 
                     {problemLogs.length > 0 && (
-                      <div style={{ padding: '6px 10px', borderTop: '1px solid #2b2b2b' }}>
+                      <div style={{ padding: '6px 10px', borderTop: '1px solid var(--seam)' }}>
                         {problemLogs.map((entry, idx) => (
                           <div
                             key={idx}
                             className="mono"
                             style={{
-                              fontSize: 11.5,
+                              fontSize: 11,
                               color:
                                 entry.severity === 'error' || entry.severity === 'failure'
-                                  ? '#f48771'
+                                  ? 'var(--logic-x)'
                                   : entry.severity === 'warning'
-                                  ? '#dcdcaa'
+                                  ? 'var(--logic-u)'
                                   : entry.severity === 'stdout'
-                                  ? '#9cdcfe'
-                                  : '#89d185',
+                                  ? 'var(--syntax-kw)'
+                                  : 'var(--logic-1)',
                             }}
                           >
                             [{entry.timeStr}] [{entry.severity.toUpperCase()}] {entry.message}
@@ -1539,14 +1584,14 @@ export function App() {
         <section ref={rightPaneRef} className="right-pane">
           <div className="pane-header">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Cpu size={13} /> Gate Structure & Live Simulation
+              <Cpu size={13} /> Logic Scope & Live Sim
             </span>
             <span
               className={`pill ${
                 activeTab.compileResult.success && !simError ? 'pill-ok' : 'pill-err'
               }`}
             >
-              {simError ? 'Sim Error' : activeTab.compileResult.success ? 'Live' : 'Fix Errors'}
+              {simError ? 'SIM ERR' : activeTab.compileResult.success ? 'LIVE' : 'ERR'}
             </span>
           </div>
 
@@ -1573,6 +1618,7 @@ export function App() {
                 gateLevel={gateLevel}
                 onToggleGateLevel={() => setGateLevel((g) => !g)}
                 onToggleInput={handleToggleInput}
+                fitTrigger={activeBottomTool ?? 'none'}
               />
             </ErrorBoundary>
           </div>
@@ -1669,26 +1715,32 @@ export function App() {
         </section>
       </main>
 
-      {/* VS Code Bottom Status Bar */}
+      {/* Machined Hardware Status Strip */}
       <footer className="status-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span
+              className={`led-pip ${
+                simError || !activeTab.compileResult.success ? 'err' : 'ok'
+              }`}
+            />
             {simError
-              ? '✕ Sim Error'
+              ? 'SIM ERR'
               : activeTab.compileResult.success
-              ? '✓ Ready'
-              : `✕ ${activeTab.compileResult.errorCount} Error(s)`}
+              ? 'READY'
+              : `${activeTab.compileResult.errorCount} ERR`}
           </span>
-          <span>{activeTab.compileResult.design.topEntity || 'No Entity'}</span>
+          <span>CH:{activeTab.compileResult.design.topEntity || 'NONE'}</span>
           <span>
-            {tabs.length} {tabs.length === 1 ? 'tab' : 'tabs'}
+            {tabs.length} {tabs.length === 1 ? 'BUF' : 'BUFS'}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span>{window.vhdlDesktop?.isDesktop ? 'Desktop App' : 'Web Mode'}</span>
+          <span>{window.vhdlDesktop?.isDesktop ? 'DESKTOP' : 'WEB'}</span>
+          <span>{theme === 'carbon' ? 'OLED' : 'PAPER'}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            {isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
-            {isOnline ? 'Online + Offline' : 'Offline Mode'}
+            {isOnline ? <Wifi size={10} /> : <WifiOff size={10} />}
+            {isOnline ? 'SYNC/LOCAL' : 'LOCAL ONLY'}
           </span>
         </div>
       </footer>
