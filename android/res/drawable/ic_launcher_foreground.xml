@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="256"
     android:viewportHeight="256">
-    <!-- Machined NOT-gate instrument emblem with Signal Orange energized output terminal -->
+    <!-- Machined NOT-gate instrument emblem with matte steel gray output terminal -->
     <path
         android:pathData="M56,128 L86,128 M178,128 L194,128"
         android:strokeColor="#d8d4cb"
@@ -21,9 +21,9 @@
         android:pathData="M166,117 A11,11 0 1,1 165.99,117 Z"
         android:strokeColor="#f0ede6"
         android:strokeWidth="10" />
-    <!-- Signature Signal Orange live output jewel -->
+    <!-- Matte steel gray output terminal dot -->
     <path
-        android:fillColor="#ff5500"
+        android:fillColor="#6e6a63"
         android:pathData="M199,120 A8,8 0 1,1 198.99,120 Z" />
     <!-- Subtle instrument registration ticks -->
     <path

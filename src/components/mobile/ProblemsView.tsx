@@ -79,10 +79,10 @@ export const ProblemsView: React.FC<ProblemsViewProps> = ({
       <div className="ed-scroll">
         {!hasAny ? (
           <div className="ed-empty">
-            <CheckCircle2 size={28} color="var(--logic-1)" strokeWidth={1.6} />
+            <CheckCircle2 size={26} color="var(--ink-2)" strokeWidth={1.6} />
             <div className="ed-empty-title">0 problems in {fileName}</div>
             <div className="ed-empty-sub">Build is clean and ready to inspect.</div>
-            <button type="button" className="ed-btn ed-btn-accent" onClick={onOpenSchematic} style={{ marginTop: 6 }}>
+            <button type="button" className="ed-btn" onClick={onOpenSchematic} style={{ marginTop: 6 }}>
               Open Schematic
             </button>
           </div>

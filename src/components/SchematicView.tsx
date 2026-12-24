@@ -566,7 +566,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--logic-0)', display: 'inline-block' }} />
             L
           </span>
-          <span style={{ fontSize: 10, color: moveMode ? 'var(--trigger)' : 'var(--ink-2)', whiteSpace: 'nowrap', letterSpacing: '0.04em' }}>
+          <span style={{ fontSize: 10, color: moveMode ? 'var(--ink-0)' : 'var(--ink-2)', whiteSpace: 'nowrap', letterSpacing: '0.04em' }}>
             {touchPanDefault
               ? 'DRAG · PINCH'
               : moveMode
@@ -578,7 +578,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           {!touchPanDefault && (
             <button
-              className={`btn btn-xs ${moveMode ? 'btn-primary' : ''}`}
+              className={`btn btn-xs ${moveMode ? 'active-toggle' : ''}`}
               onClick={() => setMoveMode((m) => !m)}
               title="Toggle diagram free-move mode (or double-tap diagram)"
             >
@@ -680,7 +680,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                   <path
                     d={d}
                     fill="none"
-                    stroke={hasHighlight && matchedEdgeIds.has(edge.id) ? 'var(--trigger)' : style.stroke}
+                    stroke={hasHighlight && matchedEdgeIds.has(edge.id) ? 'var(--trigger-ink)' : style.stroke}
                     strokeWidth={
                       hasHighlight && matchedEdgeIds.has(edge.id)
                         ? 2.8
@@ -988,7 +988,7 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
                 y={n.y}
                 width={Math.max(12, n.width)}
                 height={Math.max(8, n.height)}
-                fill={hasHighlight && matchedNodeIds.has(n.id) ? 'var(--trigger)' : 'var(--ink-2)'}
+                fill={hasHighlight && matchedNodeIds.has(n.id) ? 'var(--trigger-ink)' : 'var(--ink-2)'}
                 fillOpacity={hasHighlight && !matchedNodeIds.has(n.id) ? 0.3 : 0.85}
                 rx={1}
               />
@@ -998,8 +998,8 @@ export const SchematicView: React.FC<SchematicViewProps> = ({
               y={-pan.y / zoom}
               width={canvasSize.w / zoom}
               height={canvasSize.h / zoom}
-              fill="rgba(255, 85, 0, 0.12)"
-              stroke="var(--trigger)"
+              fill="rgba(138, 134, 126, 0.16)"
+              stroke="var(--trigger-ink)"
               strokeWidth={Math.max(4, graph.width / 80)}
               rx={1}
             />

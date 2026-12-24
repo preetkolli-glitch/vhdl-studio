@@ -126,10 +126,10 @@ function renderNotGateRgba(size) {
         }
       }
 
-      // 6. Signature Signal Orange live output jewel at (224, 128)
+      // 6. Matte steel gray output terminal dot at (224, 128)
       const dJewel = Math.hypot(px - 224, py - 128) - 11;
       if (dJewel <= 1) {
-        setPixel(x, y, 255, 85, 0, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
+        setPixel(x, y, 110, 106, 99, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
       }
     }
   }

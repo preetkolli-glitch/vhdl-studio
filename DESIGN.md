@@ -6,7 +6,7 @@ A precision digital logic & FPGA lab instrument inspired by **Dieter Rams / Brau
 - Default VS Code blue (`#007acc`), "vibe-code purple" neon accents, or ambient blurred glow blobs.
 - Thick left/top colored stripe borders on list rows (`border-left: 2px solid ...` / inset stripe hacks).
 - Box-inside-box borders around every row or stat card — prefer single-axis hairline rulings (`1px solid var(--seam)`).
-- Oversized rounded pill soup, emojis as UI icons, sparkle glyphs, or floating FABs blocking code.
+- Oversized rounded pill soup, emojis as UI icons, sparkle glyphs, bright green `READY`/`LIVE` status boxes, or floating FABs blocking code.
 - Low-contrast unreadable grey text on dark backgrounds.
 
 ## Material Zones & Dual Themes
@@ -14,7 +14,7 @@ A precision digital logic & FPGA lab instrument inspired by **Dieter Rams / Brau
 2. **Braun Drafting Paper (`data-theme="paper"`):** Warm off-white chassis (`#dedad1`, `#e7e3da`), architectural vellum drafting glass (`#f8f6f0`), charcoal ink (`#1a1815`).
 
 ## Accent & Semantic Discipline
-- **Single trigger accent:** Signal Orange (`#ff5500`) — reserved for `Compile / Run`, active hardware indicator pips, focus outlines, and editor caret.
+- **Single Compile trigger accent:** Darker matte graphite (`#45433f` on OLED / `#4a4741` on Paper, with neutral steel `#8f8a82` hairlines for caret, focus outline, and active tab line) — reserved for the `Compile` action; secondary buttons never reuse the Compile style.
 - **Logic levels (strictly semantic):**
   - `'1'` / `'H'`: Phosphor Green (`#3dff80` on OLED / `#0e8f48` on Paper)
   - `'0'` / `'L'`: Grounded Slate (`#5d636a`)

@@ -246,7 +246,7 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
           </select>
           {hasInternalSignals && (
             <button
-              className={`btn btn-xs ${showInternal ? 'btn-primary' : ''}`}
+              className={`btn btn-xs ${showInternal ? 'active-toggle' : ''}`}
               onClick={() => setShowInternal((v) => !v)}
               title="Show or hide internal hierarchy signals"
             >
@@ -342,21 +342,21 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
                     y={0}
                     width={colW}
                     height={chartH}
-                    fill={isHovered ? 'rgba(255, 85, 0, 0.08)' : 'transparent'}
+                    fill={isHovered ? 'rgba(138, 134, 126, 0.12)' : 'transparent'}
                   />
                   <line
                     x1={x}
                     y1={0}
                     x2={x}
                     y2={chartH}
-                    stroke={isHovered ? 'var(--trigger)' : 'var(--graticule-color)'}
+                    stroke={isHovered ? 'var(--trigger-ink)' : 'var(--graticule-color)'}
                     strokeDasharray={isHovered ? undefined : '2 4'}
                   />
                   <text
                     x={x + colW / 2}
                     y={17}
                     textAnchor="middle"
-                    fill={isHovered ? 'var(--trigger)' : 'var(--ink-2)'}
+                    fill={isHovered ? 'var(--trigger-ink)' : 'var(--ink-2)'}
                     fontSize="9.5"
                     fontWeight={isHovered ? '700' : '500'}
                     fontFamily="var(--font-mono)"

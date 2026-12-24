@@ -56,7 +56,7 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-          <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--trigger)' }}>
+          <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-1)' }}>
             HDL Reference Manual
           </span>
           <span className="pill">{guidance.detectedStyle}</span>
@@ -174,7 +174,7 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
               href="https://nandland.com/learn-vhdl/"
               target="_blank"
               rel="noreferrer"
-              style={{ color: 'var(--trigger)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', marginRight: 12, fontWeight: 600 }}
+              style={{ color: 'var(--ink-0)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'underline', marginRight: 12, fontWeight: 600 }}
             >
               Nandland <ExternalLink size={11} />
             </a>
@@ -182,7 +182,7 @@ export const GuidancePanel: React.FC<GuidancePanelProps> = ({
               href="https://ghdl.github.io/ghdl/"
               target="_blank"
               rel="noreferrer"
-              style={{ color: 'var(--trigger)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', fontWeight: 600 }}
+              style={{ color: 'var(--ink-0)', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'underline', fontWeight: 600 }}
             >
               GHDL Docs <ExternalLink size={11} />
             </a>

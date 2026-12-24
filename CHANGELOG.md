@@ -9,8 +9,13 @@ All notable changes to **VHDL Studio** are documented in this file.
   - Replaced default VS Code dark / blue accents with an original industrial-instrument design language inspired by **Braun / Dieter Rams**, **Teenage Engineering**, **Surfer Waveform Viewer**, and **KiCad**.
   - Added 1-tap dual theme switcher: **Carbon OLED** (default dark anodized chassis + OLED scope glass) and **Braun Drafting Paper** (warm daylight vellum drafting table), with syntax highlighting strictly preserving **light purple libraries** and **bright blue core keywords**.
   - Upgraded typography to 100% offline **Bahnschrift** (DIN-inspired) + **Cascadia Code/Mono** with `tabular-nums` and disabled ligatures so VHDL operators (`<=`, `=>`) always render as crisp ASCII.
-  - Replaced flat switch boxes and status pills with **physical DIP rocker toggle switches**, **recessed jewel LEDs**, **Signal Orange `#ff5500` trigger keycap**, **machined grip splitters**, **indexed Module Rack (`01–12`)**, **optical crosshair `+` schematic graticule**, and **Surfer-style timing scope**.
-  - Upgraded NOT-gate app icon (`build/icon.ico`, `build/icon.png`, Android adaptive + mipmap PNGs) with anodized carbon tile, corner registration ticks, and Signal Orange output terminal dot.
+  - Replaced flat switch boxes and status pills with **physical DIP rocker toggle switches**, **recessed matte LEDs**, a **darker matte graphite `Compile` keycap** (distinct from secondary actions), **machined grip splitters**, **indexed Module Rack (`01–12`)**, **optical crosshair `+` schematic graticule**, and **Surfer-style timing scope**.
+  - Added comment/string-safe **VHDL Beautifier** (`Beautify` button + `Shift+Alt+F` on Desktop, macro-deck icon + Command Palette on Mobile) with undo-safe dispatch and unit tests (`40` tests across `7` files).
+  - Removed bright green `LIVE`/`READY` badge boxes and neon LED glow halos in favor of calm muted readouts.
+  - Defaulted the Desktop **Module Rack** and all example category groups (`Gates`, `Combinational`, `Arithmetic`, `Sequential`, `Testbench` on both Desktop and Mobile) to **retracted** on launch.
+  - Streamlined Mobile navigation to a **3-tab bottom deck** (`Rack` · `Code` · `Schematic`, removing `Diag` and renaming `Scope` → `Schematic`), moved clickable error/warning counts beside `Compile` in the top bar, and added persistent on-device **Saved VHDL Files** (`Save Current`, `Import .vhd`, `Export .vhd`, 1-tap `Load`, delete).
+  - Renamed Desktop top toggle `Scope` → `Waveform` and right-pane header `Logic Scope & Live Sim` → `Schematic`.
+  - Upgraded NOT-gate app icon (`build/icon.ico`, `build/icon.png`, Android adaptive + mipmap PNGs) with anodized carbon tile, corner registration ticks, and matte steel gray output terminal dot.
   - Added `DESIGN.md` documenting strict anti-AI-slop design rules and color/type tokens.
 
 ### Fixed

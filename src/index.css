@@ -25,10 +25,11 @@
   --ink-2: #989083;
   --ink-inv: #11110f;
 
-  --trigger: #ff5500;
-  --trigger-hi: #ff6c22;
-  --trigger-edge: #c94100;
-  --trigger-glow: rgba(255, 85, 0, 0.25);
+  --trigger: #45433f;
+  --trigger-hi: #54514c;
+  --trigger-edge: #2c2a27;
+  --trigger-glow: rgba(138, 134, 126, 0.22);
+  --trigger-ink: #8f8a82;
 
   --logic-1: #3dff80;
   --logic-1-dim: rgba(61, 255, 128, 0.13);
@@ -56,7 +57,7 @@
   --syntax-num: #a6e3a1;
   --syntax-cmt: #7e8b74;
   --syntax-punct: #8d867a;
-  --cm-sel: rgba(255, 85, 0, 0.24);
+  --cm-sel: rgba(138, 134, 126, 0.26);
   --cm-active-line: rgba(240, 237, 230, 0.035);
 
   --font-sans: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
@@ -84,10 +85,11 @@
   --ink-2: #625c51;
   --ink-inv: #faf8f3;
 
-  --trigger: #f04800;
-  --trigger-hi: #ff5812;
-  --trigger-edge: #b93600;
-  --trigger-glow: rgba(240, 72, 0, 0.2);
+  --trigger: #4a4741;
+  --trigger-hi: #3a3833;
+  --trigger-edge: #2e2c28;
+  --trigger-glow: rgba(74, 71, 65, 0.14);
+  --trigger-ink: #4a4741;
 
   --logic-1: #0b8c42;
   --logic-1-dim: rgba(11, 140, 66, 0.12);
@@ -115,7 +117,7 @@
   --syntax-num: #15803d;
   --syntax-cmt: #6c6a60;
   --syntax-punct: #787268;
-  --cm-sel: rgba(240, 72, 0, 0.18);
+  --cm-sel: rgba(74, 71, 65, 0.18);
   --cm-active-line: rgba(26, 24, 21, 0.045);
   color-scheme: light;
 }
@@ -140,7 +142,7 @@ body,
 }
 
 :focus-visible {
-  outline: 1.5px solid var(--trigger);
+  outline: 1.5px solid var(--trigger-ink);
   outline-offset: 1px;
 }
 
@@ -268,25 +270,32 @@ body,
   cursor: not-allowed;
 }
 
-/* Signature Signal Orange Hardware Trigger Keycap */
+/* Darker Matte Graphite Compile Keycap */
 .btn-primary {
   background: var(--trigger);
-  border-color: var(--trigger-edge);
-  color: #ffffff;
+  border-color: var(--seam-hi);
+  color: #f0ede6;
   font-weight: 700;
   letter-spacing: 0.07em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 0 var(--trigger-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 0 var(--trigger-edge);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--trigger-hi);
-  border-color: var(--trigger-edge);
+  border-color: var(--ink-2);
   color: #ffffff;
 }
 
 .btn-primary:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.btn.active-toggle {
+  background: var(--chassis-3);
+  color: var(--ink-0);
+  border-color: var(--ink-2);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .btn-ghost {
@@ -314,7 +323,7 @@ body,
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--trigger);
+  background: var(--trigger-ink);
   flex-shrink: 0;
 }
 
@@ -347,9 +356,9 @@ body,
 }
 
 .pill-ok {
-  color: var(--logic-1);
-  border-color: var(--logic-1-edge);
-  background: var(--logic-1-dim);
+  color: var(--ink-2);
+  border-color: var(--seam);
+  background: transparent;
 }
 
 .pill-err {
@@ -372,8 +381,7 @@ body,
   flex-shrink: 0;
 }
 .led-pip.ok {
-  background: var(--logic-1);
-  box-shadow: 0 0 6px var(--logic-1-edge);
+  background: var(--ink-2);
 }
 .led-pip.err {
   background: var(--logic-x);
@@ -382,7 +390,7 @@ body,
   background: var(--logic-u);
 }
 .led-pip.orange {
-  background: var(--trigger);
+  background: var(--trigger-ink);
 }
 
 /* Dropdown Menu */
@@ -510,8 +518,8 @@ body,
 
 .splitter-v:hover,
 .splitter-v.dragging {
-  background: var(--trigger);
-  border-color: var(--trigger-edge);
+  background: var(--trigger-hi);
+  border-color: var(--trigger-ink);
 }
 
 .splitter-h {
@@ -543,8 +551,8 @@ body,
 
 .splitter-h:hover,
 .splitter-h.dragging {
-  background: var(--trigger);
-  border-color: var(--trigger-edge);
+  background: var(--trigger-hi);
+  border-color: var(--trigger-ink);
 }
 
 .pane-header {
@@ -572,18 +580,42 @@ body,
   user-select: text;
 }
 
-/* Indexed Cartridge Rack Items (NO side-stripe AI cliché!) */
+/* Collapsible Indexed Cartridge Rack Categories (retracted by default) */
 .example-cat {
-  padding: 9px 10px 4px;
+  width: 100%;
+  padding: 8px 10px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--ink-2);
+  color: var(--ink-1);
   background: var(--chassis-0);
+  border: none;
   border-top: 1px solid var(--seam);
   border-bottom: 1px solid var(--seam);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.example-cat:hover {
+  background: var(--chassis-2);
+  color: var(--ink-0);
+}
+
+.example-cat-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.example-cat-count {
+  font-size: 9px;
+  color: var(--ink-2);
 }
 
 .example-item {
@@ -622,7 +654,7 @@ body,
 }
 
 .example-item.active .example-idx {
-  color: var(--trigger);
+  color: var(--ink-0);
 }
 
 .example-title {
@@ -705,7 +737,7 @@ body,
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--trigger);
+  background: var(--trigger-ink);
 }
 
 .tab-title {
@@ -763,7 +795,31 @@ body,
 
 .tab-add-btn:hover {
   background: var(--chassis-3);
-  color: var(--trigger);
+  color: var(--ink-0);
+}
+
+.tab-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  background: var(--chassis-1);
+  color: var(--ink-2);
+  border: none;
+  border-left: 1px solid var(--seam);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.tab-util-btn:hover {
+  background: var(--chassis-3);
+  color: var(--ink-0);
 }
 
 .tab-meta {
@@ -976,7 +1032,6 @@ body,
 .dip-btn.high .dip-thumb {
   transform: translateX(10px);
   background: var(--logic-1);
-  box-shadow: 0 0 6px var(--logic-1-edge);
 }
 
 .dip-btn.high {
@@ -1035,13 +1090,11 @@ body,
 .led-dot.high {
   background: var(--logic-1);
   border-color: var(--logic-1);
-  box-shadow: 0 0 8px var(--logic-1-edge);
 }
 
 .led-dot.x {
   background: var(--logic-x);
   border-color: var(--logic-x);
-  box-shadow: 0 0 6px rgba(255, 69, 58, 0.5);
 }
 
 .led-dot.u {
@@ -1234,9 +1287,40 @@ body,
 }
 
 .ed-status-chip.ok {
-  color: var(--logic-1);
-  background: var(--logic-1-dim);
-  border-color: var(--logic-1-edge);
+  color: var(--ink-2);
+  background: transparent;
+  border-color: var(--seam);
+}
+
+.ed-top-err-btn {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ed-top-err-btn.err {
+  color: var(--logic-x);
+  background: var(--logic-x-dim);
+  border: 1px solid rgba(255, 69, 58, 0.45);
+}
+.ed-top-err-btn.warn {
+  color: var(--logic-u);
+  background: var(--logic-u-dim);
+  border: 1px solid rgba(255, 176, 32, 0.45);
+}
+.ed-top-err-btn:active {
+  transform: translateY(1px);
 }
 
 .ed-status-chip.warn {
@@ -1262,9 +1346,9 @@ body,
   height: 32px;
   padding: 0 12px;
   border-radius: 3px;
-  border: 1px solid var(--trigger-edge);
+  border: 1px solid var(--seam-hi);
   background: var(--trigger);
-  color: #ffffff;
+  color: #f0ede6;
   font-family: var(--font-sans);
   font-size: 11.5px;
   font-weight: 700;
@@ -1273,7 +1357,7 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 0 var(--trigger-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 0 var(--trigger-edge);
   cursor: pointer;
 }
 
@@ -1298,9 +1382,9 @@ body,
 }
 
 .ed-icon-btn.active {
-  color: var(--trigger);
-  background: var(--trigger-glow);
-  border-color: rgba(255, 85, 0, 0.4);
+  color: var(--ink-0);
+  background: var(--chassis-3);
+  border-color: var(--seam-hi);
 }
 
 .ed-icon-btn:active {
@@ -1419,16 +1503,28 @@ body,
 }
 
 .ed-cat-label {
-  padding: 7px 12px 4px;
+  width: 100%;
+  padding: 9px 12px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--ink-2);
+  color: var(--ink-1);
   background: var(--chassis-0);
+  border: none;
   border-top: 1px solid var(--seam);
   border-bottom: 1px solid var(--seam);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ed-cat-label:active {
+  background: var(--chassis-2);
 }
 
 .ed-list {
@@ -1601,9 +1697,9 @@ body,
   flex-shrink: 0;
 }
 .ed-step-btn.accent {
-  background: var(--trigger);
-  border-color: var(--trigger-edge);
-  color: #ffffff;
+  background: var(--chassis-3);
+  border-color: var(--ink-2);
+  color: var(--ink-0);
   padding: 0 8px;
 }
 
@@ -1633,7 +1729,7 @@ body,
   border-radius: 2px;
   border: 1px solid var(--seam-hi);
   background: var(--chassis-0);
-  color: var(--trigger);
+  color: var(--ink-0);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
@@ -1675,7 +1771,7 @@ body,
 .ed-kb-btn:active {
   transform: translateY(1px);
   background: var(--chassis-3);
-  border-color: var(--trigger);
+  border-color: var(--ink-2);
 }
 
 .ed-prob-row {
@@ -1803,12 +1899,37 @@ body,
 .ed-empty-title { font-size: 14px; font-weight: 700; color: var(--ink-0); letter-spacing: 0.03em; }
 .ed-empty-sub { font-size: 12px; color: var(--ink-2); max-width: 260px; line-height: 1.45; }
 
-/* Physical Bottom 4-Key Selector Deck (centered Signal Orange LED pip) */
+.ed-empty-hint-line {
+  padding: 10px 12px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  border-top: 1px solid var(--seam);
+  border-bottom: 1px solid var(--seam);
+  background: var(--chassis-0);
+}
+
+.ed-saved-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--chassis-0);
+  border-bottom: 1px solid var(--seam);
+}
+
+.ed-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/* Physical Bottom 3-Key Selector Deck (Rack · Code · Schematic) */
 .ed-bottom-nav {
   height: 52px;
   min-height: 52px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   background: var(--chassis-1);
   border-top: 1px solid var(--seam);
   box-shadow: inset 0 1px 0 var(--bevel-top);
@@ -1846,7 +1967,7 @@ body,
   transform: translateX(-50%);
   width: 14px;
   height: 2px;
-  background: var(--trigger);
+  background: var(--trigger-ink);
 }
 
 .ed-nav-icon-wrap {

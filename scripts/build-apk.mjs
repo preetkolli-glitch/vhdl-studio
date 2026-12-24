@@ -143,7 +143,7 @@ function renderNotGateRgba(size, roundMask = false) {
       }
       const dJewel = Math.hypot(px - 220, py - 128) - 10;
       if (dJewel <= 1) {
-        setPixel(x, y, 255, 85, 0, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
+        setPixel(x, y, 110, 106, 99, Math.round(Math.max(0, Math.min(1, 1 - dJewel)) * 255));
       }
     }
   }

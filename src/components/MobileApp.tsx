@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlignLeft,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -11,12 +12,14 @@ import {
   Play,
   Redo2,
   RotateCw,
+  Save,
   Search,
   SlidersHorizontal,
   Undo2,
   X,
 } from 'lucide-react';
 import { CompileResult, Diagnostic, VhdlSimulator } from '../compiler';
+import { formatVhdl } from '../compiler/formatter';
 import { SchematicGraph } from '../compiler/schematic';
 import { androidHaptic, isAndroidApp } from '../types/android';
 import { CodeEditor, CodeEditorHandle } from './CodeEditor';
@@ -33,6 +36,13 @@ import { WaveformView } from './WaveformView';
 type MobileScreen = 'projects' | 'editor' | 'problems' | 'schematic';
 type InspectTab = 'gates' | 'waveform' | 'truth';
 type KeyboardBarMode = 'symbols' | 'snippets';
+
+export interface SavedVhdlFile {
+  id: string;
+  name: string;
+  code: string;
+  updatedAt: number;
+}
 
 export interface MobileTabInfo {
   id: string;
@@ -75,6 +85,10 @@ interface MobileAppProps {
   onOpenFile: () => void;
   onSaveFile: () => void;
   onShareCode: () => void;
+  savedFiles: SavedVhdlFile[];
+  onSaveNamedFile: (name?: string) => void;
+  onLoadSavedFile: (fileId: string) => void;
+  onDeleteSavedFile: (fileId: string) => void;
   onSetSelectedEntity: (entity: string) => void;
   theme: 'carbon' | 'paper';
   onToggleTheme: () => void;
@@ -154,6 +168,10 @@ export const MobileApp: React.FC<MobileAppProps> = ({
   onOpenFile,
   onSaveFile,
   onShareCode,
+  savedFiles,
+  onSaveNamedFile,
+  onLoadSavedFile,
+  onDeleteSavedFile,
   onSetSelectedEntity,
   theme,
   onToggleTheme,
@@ -381,8 +399,36 @@ export const MobileApp: React.FC<MobileAppProps> = ({
     }
   };
 
+  const handleBeautifyCode = () => {
+    const formatted = formatVhdl(activeTab.code);
+    if (formatted === activeTab.code) {
+      showMobileToast('Already formatted');
+      return;
+    }
+    androidHaptic('light');
+    if (editorRef.current && screen === 'editor') {
+      editorRef.current.replaceAll(formatted);
+    } else {
+      onCodeChange(formatted);
+    }
+    showMobileToast('Formatted VHDL');
+  };
+
+  const handleQuickSaveLibrary = () => {
+    const suggested = activeTab.name || 'design.vhd';
+    const raw = window.prompt('Save VHDL file name:', suggested);
+    if (raw === null) return;
+    androidHaptic('light');
+    onSaveNamedFile(raw.trim() || suggested);
+  };
+
   const commands: CommandItem[] = [
     { id: 'compile', label: 'Compile & Run', detail: 'Build', run: handleCompilePress },
+    { id: 'beautify', label: 'Beautify VHDL Code', detail: 'Format', run: handleBeautifyCode },
+    { id: 'save-lib', label: 'Save to Saved Files', detail: 'Local', run: handleQuickSaveLibrary },
+    ...(totalErrors > 0 || warnings.length > 0
+      ? [{ id: 'problems', label: 'View Errors & Warnings', detail: `${totalErrors} err`, run: () => setScreen('problems') }]
+      : []),
     { id: 'line', label: 'Jump to Line...', detail: 'Editor', run: handleJumpToLinePrompt },
     {
       id: 'sig-search',
@@ -422,8 +468,8 @@ export const MobileApp: React.FC<MobileAppProps> = ({
     },
     { id: 'share-log', label: 'Share Compile Log', detail: 'Text', run: handleShareCompileLog },
     { id: 'share-code', label: 'Share VHDL Source', detail: '.vhd', run: onShareCode },
-    { id: 'open', label: 'Open .vhd File...', detail: 'File', run: onOpenFile },
-    { id: 'save', label: 'Save .vhd File...', detail: 'File', run: onSaveFile },
+    { id: 'open', label: 'Import .vhd File...', detail: 'File', run: onOpenFile },
+    { id: 'save', label: 'Export .vhd File...', detail: 'File', run: onSaveFile },
     { id: 'new-tab', label: 'New Independent Circuit', detail: '+', run: () => { onNewTab(); setScreen('editor'); } },
     { id: 'blank', label: 'Reset Current Tab to Blank', detail: 'Clear', run: onResetBlank },
     {
@@ -447,14 +493,6 @@ export const MobileApp: React.FC<MobileAppProps> = ({
     editorRef.current?.insertText(insert, back);
   };
 
-  const statusTone = totalErrors > 0 ? 'err' : warnings.length > 0 ? 'warn' : 'ok';
-  const statusLabel =
-    totalErrors > 0
-      ? `${totalErrors} err`
-      : warnings.length > 0
-      ? `${warnings.length} warn`
-      : 'Ready';
-
   const displayedToast = localToast || toast;
   const hierarchyCount = activeTab.compileResult.design.rootInstance.children.length;
 
@@ -463,27 +501,28 @@ export const MobileApp: React.FC<MobileAppProps> = ({
       className="ed-shell"
       style={viewportH ? { height: `${viewportH}px` } : undefined}
     >
-      {/* Persistent razor-flat top bar with top-right Compile button (never floats over code) */}
+      {/* Persistent razor-flat top bar with top-right Compile button & inline error badge */}
       <header className="ed-topbar">
         <button
           type="button"
           className="ed-title-btn"
           onClick={() => setScreen('projects')}
-          aria-label="Open projects and file list"
+          aria-label="Open projects and saved files"
         >
           <span className="ed-filename mono">{activeTab.name}</span>
-          <span
-            className={`ed-status-chip ${statusTone}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setScreen(totalErrors > 0 || warnings.length > 0 ? 'problems' : 'schematic');
-            }}
-          >
-            {statusLabel}
-          </span>
         </button>
 
         <div className="ed-topbar-actions">
+          {(totalErrors > 0 || warnings.length > 0) && (
+            <button
+              type="button"
+              className={`ed-top-err-btn ${totalErrors > 0 ? 'err' : 'warn'}`}
+              onClick={() => setScreen('problems')}
+              aria-label={totalErrors > 0 ? `${totalErrors} errors` : `${warnings.length} warnings`}
+            >
+              <span>{totalErrors > 0 ? `${totalErrors} ERR` : `${warnings.length} W`}</span>
+            </button>
+          )}
           <button
             type="button"
             className="ed-icon-btn"
@@ -511,6 +550,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
           <ProjectsView
             tabs={tabs}
             activeTab={activeTab}
+            savedFiles={savedFiles}
             isOnline={isOnline}
             onSelectTab={(id) => {
               onSwitchTab(id);
@@ -524,6 +564,14 @@ export const MobileApp: React.FC<MobileAppProps> = ({
               setScreen('editor');
             }}
             onOpenFile={onOpenFile}
+            onExportFile={onSaveFile}
+            onSaveCurrent={handleQuickSaveLibrary}
+            onLoadSavedFile={(id) => {
+              onLoadSavedFile(id);
+              setErrorCursorIdx(null);
+              setScreen('editor');
+            }}
+            onDeleteSavedFile={onDeleteSavedFile}
             onSelectExample={(exId) => {
               onSelectExample(exId);
               setErrorCursorIdx(null);
@@ -605,6 +653,30 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                 aria-label="Redo"
               >
                 <Redo2 size={14} />
+              </button>
+              <button
+                type="button"
+                className="ed-kb-btn"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleBeautifyCode();
+                }}
+                aria-label="Beautify VHDL code"
+                title="Beautify"
+              >
+                <AlignLeft size={14} />
+              </button>
+              <button
+                type="button"
+                className="ed-kb-btn"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleQuickSaveLibrary();
+                }}
+                aria-label="Save VHDL file"
+                title="Save"
+              >
+                <Save size={14} />
               </button>
               <button
                 type="button"
@@ -827,7 +899,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                   </div>
                   <button
                     type="button"
-                    className="ed-btn ed-btn-accent"
+                    className="ed-btn"
                     onClick={() => setScreen('problems')}
                     style={{ marginTop: 6 }}
                   >
@@ -846,7 +918,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
                     </div>
                     <button
                       type="button"
-                      className="ed-btn ed-btn-accent"
+                      className="ed-btn"
                       onClick={() => setInspectTab('waveform')}
                       style={{ marginTop: 6 }}
                     >
@@ -897,7 +969,7 @@ export const MobileApp: React.FC<MobileAppProps> = ({
         )}
       </main>
 
-      {/* Bottom 4-tab nav hides automatically when software keyboard is up in Editor */}
+      {/* Bottom 3-tab nav (Rack · Code · Schematic) hides when keyboard is up in Editor */}
       {!(screen === 'editor' && keyboardOpen) && (
         <nav className="ed-bottom-nav" aria-label="Primary navigation">
           <button
@@ -918,22 +990,11 @@ export const MobileApp: React.FC<MobileAppProps> = ({
           </button>
           <button
             type="button"
-            className={`ed-nav-btn ${screen === 'problems' ? 'active' : ''}`}
-            onClick={() => setScreen('problems')}
-          >
-            <span className="ed-nav-icon-wrap">
-              <AlertCircle size={16} strokeWidth={1.8} />
-              {totalErrors > 0 && <span className="ed-nav-badge">{totalErrors > 9 ? '9+' : totalErrors}</span>}
-            </span>
-            <span>Diag</span>
-          </button>
-          <button
-            type="button"
             className={`ed-nav-btn ${screen === 'schematic' ? 'active' : ''}`}
             onClick={() => setScreen('schematic')}
           >
             <Cpu size={16} strokeWidth={1.8} />
-            <span>Scope</span>
+            <span>Schematic</span>
           </button>
         </nav>
       )}

@@ -16,6 +16,7 @@ export interface CodeEditorHandle {
   undo: () => void;
   redo: () => void;
   focus: () => void;
+  replaceAll: (nextValue: string) => void;
   resetDoc: (docKey: string, nextValue: string) => void;
   removeDoc: (docKey: string) => void;
 }
@@ -56,7 +57,7 @@ const instrumentEditorTheme = EditorView.theme({
     WebkitOverflowScrolling: 'touch',
   },
   '.cm-content': {
-    caretColor: 'var(--trigger)',
+    caretColor: 'var(--trigger-ink)',
     padding: '10px 0 64px 0',
     fontFamily: 'var(--font-mono)',
     fontVariantLigatures: 'none',
@@ -68,14 +69,14 @@ const instrumentEditorTheme = EditorView.theme({
   },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--chassis-1)',
-    color: 'var(--trigger)',
+    color: 'var(--trigger-ink)',
     fontWeight: '700',
   },
   '.cm-activeLine': {
     backgroundColor: 'var(--cm-active-line)',
   },
   '.cm-cursor': {
-    borderLeftColor: 'var(--trigger)',
+    borderLeftColor: 'var(--trigger-ink)',
     borderLeftWidth: '2px',
   },
   '&.cm-focused .cm-selectionBackground, ::selection': {
@@ -93,7 +94,7 @@ const instrumentEditorTheme = EditorView.theme({
   },
   '.cm-matchingBracket': {
     backgroundColor: 'var(--trigger-glow)',
-    outline: '1px solid var(--trigger)',
+    outline: '1px solid var(--trigger-ink)',
     color: 'var(--ink-0)',
   },
 });
@@ -220,6 +221,17 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(
       },
       focus: () => {
         viewRef.current?.focus();
+      },
+      replaceAll: (nextValue: string) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const current = view.state.doc.toString();
+        if (current === nextValue) return;
+        const anchor = Math.min(view.state.selection.main.anchor, nextValue.length);
+        view.dispatch({
+          changes: { from: 0, to: current.length, insert: nextValue },
+          selection: { anchor },
+        });
       },
       resetDoc: (targetKey: string, nextValue: string) => {
         const fresh = createEditorState(nextValue);

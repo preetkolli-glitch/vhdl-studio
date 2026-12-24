@@ -3,8 +3,10 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
+  AlignLeft,
   BookOpen,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Cpu,
   Download,
@@ -23,11 +25,12 @@ import {
   X,
 } from 'lucide-react';
 import { CompileResult, compileVhdl, createSimulator, Diagnostic, extractSchematic, VhdlSimulator } from './compiler';
+import { formatVhdl } from './compiler/formatter';
 import { CodeEditor, CodeEditorHandle } from './components/CodeEditor';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GuidancePanel } from './components/GuidancePanel';
 import { HardwareLabBar } from './components/HardwareLabBar';
-import { MobileApp } from './components/MobileApp';
+import { MobileApp, SavedVhdlFile } from './components/MobileApp';
 import { SchematicView } from './components/SchematicView';
 import { TruthTableView } from './components/TruthTableView';
 import { WaveformView } from './components/WaveformView';
@@ -83,10 +86,29 @@ interface SimEntry {
 
 const LEGACY_STORAGE_KEY = 'vhdl_studio_autosave_v1';
 const TABS_STORAGE_KEY = 'vhdl_studio_tabs_v1';
+const SAVED_FILES_STORAGE_KEY = 'vhdl_studio_saved_v1';
 const DEFAULT_LEFT_W = 225;
 const DEFAULT_MID_W = 530;
 const DEFAULT_CONSOLE_H = 170;
 const DEFAULT_BOTTOM_H = 260;
+
+function loadInitialSavedFiles(): SavedVhdlFile[] {
+  try {
+    const raw = localStorage.getItem(SAVED_FILES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (f): f is SavedVhdlFile =>
+        typeof f?.id === 'string' &&
+        typeof f?.name === 'string' &&
+        typeof f?.code === 'string' &&
+        typeof f?.updatedAt === 'number'
+    );
+  } catch {
+    return [];
+  }
+}
 
 const BLANK_CIRCUIT = `library ieee;
 use ieee.std_logic_1164.all;
@@ -261,14 +283,16 @@ export function App() {
   const initial = useMemo(() => getInitialWorkspace(), []);
   const [tabs, setTabs] = useState<TabSession[]>(initial.tabs);
   const [activeTabId, setActiveTabId] = useState<string>(initial.activeTabId);
+  const [savedFiles, setSavedFiles] = useState<SavedVhdlFile[]>(() => loadInitialSavedFiles());
   const [gateLevel, setGateLevel] = useState<boolean>(true);
   const [activeBottomTool, setActiveBottomTool] = useState<BottomTool>(null);
   const [bottomPanelHeight, setBottomPanelHeight] = useState<number>(DEFAULT_BOTTOM_H);
   const [guideOpen, setGuideOpen] = useState<boolean>(false);
   const [fileMenuOpen, setFileMenuOpen] = useState<boolean>(false);
 
-  // Roll-in / roll-out collapsible panels + resizable sizes
-  const [examplesOpen, setExamplesOpen] = useState<boolean>(true);
+  // Roll-in / roll-out collapsible panels + resizable sizes (Module Rack & categories start retracted)
+  const [examplesOpen, setExamplesOpen] = useState<boolean>(false);
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
   const [leftWidth, setLeftWidth] = useState<number>(DEFAULT_LEFT_W);
   const [middleWidth, setMiddleWidth] = useState<number>(DEFAULT_MID_W);
   const [consoleOpen, setConsoleOpen] = useState<boolean>(true);
@@ -354,6 +378,15 @@ export function App() {
       dragCleanupRef.current?.();
     };
   }, []);
+
+  // Persist saved VHDL library cleanly to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVED_FILES_STORAGE_KEY, JSON.stringify(savedFiles));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [savedFiles]);
 
   // Persist open tabs & active tab cleanly to localStorage
   useEffect(() => {
@@ -979,6 +1012,95 @@ export function App() {
     }
   }, [activeTab, showToast]);
 
+  const handleBeautify = useCallback(() => {
+    const formatted = formatVhdl(activeTab.code);
+    if (formatted === activeTab.code) {
+      showToast('Already formatted');
+      return;
+    }
+    if (editorRef.current) {
+      editorRef.current.replaceAll(formatted);
+    } else {
+      handleCodeChange(formatted);
+    }
+    showToast('Formatted VHDL');
+  }, [activeTab.code, handleCodeChange, showToast]);
+
+  const handleSaveNamedFile = useCallback(
+    (rawName?: string) => {
+      const base = (rawName ?? getTabDisplayName(activeTab)).trim() || getTabDisplayName(activeTab);
+      const finalName = /\.(vhd|vhdl|txt)$/i.test(base) ? base : `${base}.vhd`;
+      const now = Date.now();
+      setSavedFiles((prev) => {
+        const idx = prev.findIndex((f) => f.name.toLowerCase() === finalName.toLowerCase());
+        if (idx >= 0) {
+          const updated: SavedVhdlFile = { ...prev[idx], name: finalName, code: activeTab.code, updatedAt: now };
+          return [updated, ...prev.filter((_, i) => i !== idx)];
+        }
+        return [
+          { id: `sav_${now}_${Math.random().toString(36).slice(2, 6)}`, name: finalName, code: activeTab.code, updatedAt: now },
+          ...prev,
+        ];
+      });
+      setTabs((prev) =>
+        prev.map((t) => (t.id === activeTab.id ? { ...t, savedCode: activeTab.code, label: finalName } : t))
+      );
+      showToast(`Saved ${finalName}`);
+    },
+    [activeTab, showToast]
+  );
+
+  const handleLoadSavedFile = useCallback(
+    (fileId: string) => {
+      const found = savedFiles.find((f) => f.id === fileId);
+      if (!found) return;
+      const existing = tabs.find(
+        (t) => getTabDisplayName(t).toLowerCase() === found.name.toLowerCase() && t.code === found.code
+      );
+      if (existing) {
+        handleSwitchTab(existing.id);
+        showToast(`Opened ${found.name}`);
+        return;
+      }
+      if (activeTab.code !== activeTab.savedCode) {
+        openNewTabWithCode({ code: found.code, savedCode: found.code, label: found.name });
+        showToast(`Loaded ${found.name} in new tab`);
+      } else {
+        compileTabImmediate(activeTab.id, found.code, {
+          selectedEntity: undefined,
+          activeExampleId: 'custom',
+          label: found.name,
+          savedCode: found.code,
+          resetEditor: true,
+          explicitCompiled: true,
+        });
+        showToast(`Loaded ${found.name}`);
+      }
+    },
+    [savedFiles, tabs, activeTab, handleSwitchTab, openNewTabWithCode, compileTabImmediate, showToast]
+  );
+
+  const handleDeleteSavedFile = useCallback(
+    (fileId: string) => {
+      const found = savedFiles.find((f) => f.id === fileId);
+      setSavedFiles((prev) => prev.filter((f) => f.id !== fileId));
+      if (found) showToast(`Removed ${found.name}`);
+    },
+    [savedFiles, showToast]
+  );
+
+  // Beautify shortcut (Shift+Alt+F) active in both Desktop & Web modes
+  useEffect(() => {
+    const onFormatKey = (e: KeyboardEvent) => {
+      if (e.shiftKey && e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        handleBeautify();
+      }
+    };
+    window.addEventListener('keydown', onFormatKey);
+    return () => window.removeEventListener('keydown', onFormatKey);
+  }, [handleBeautify]);
+
   // Native Electron menu shortcuts
   useEffect(() => {
     if (!window.vhdlDesktop) return;
@@ -1166,6 +1288,10 @@ export function App() {
           onOpenFile={() => void handleOpenVhd()}
           onSaveFile={() => void handleSaveVhd()}
           onShareCode={() => void handleShareCode()}
+          savedFiles={savedFiles}
+          onSaveNamedFile={handleSaveNamedFile}
+          onLoadSavedFile={handleLoadSavedFile}
+          onDeleteSavedFile={handleDeleteSavedFile}
           onSetSelectedEntity={handleSetSelectedEntity}
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -1200,7 +1326,7 @@ export function App() {
               <line x1="6" y1="32" x2="17" y2="32" stroke="#e0dbd1" strokeWidth="3.5" />
               <polygon points="17,15 41,32 17,49" fill="#24221e" stroke="#f0ede6" strokeWidth="3.5" strokeLinejoin="round" />
               <circle cx="46" cy="32" r="4.5" fill="#171614" stroke="#f0ede6" strokeWidth="3.5" />
-              <circle cx="56" cy="32" r="3.5" fill="#ff5500" />
+              <circle cx="56" cy="32" r="3.5" fill="#6e6a63" />
             </svg>
             <span>VHDL Studio</span>
             <span className="brand-model-tag">HDL-02</span>
@@ -1237,9 +1363,9 @@ export function App() {
           <button
             className={`btn btn-ghost ${activeBottomTool === 'waveform' ? 'active-toggle' : ''}`}
             onClick={() => toggleBottomTool('waveform')}
-            title="Show/hide Timing Scope below the Schematic"
+            title="Show/hide Waveform view below the Schematic"
           >
-            <Activity size={13} /> Scope
+            <Activity size={13} /> Waveform
           </button>
 
           <button
@@ -1341,18 +1467,33 @@ export function App() {
               let rackIdx = 0;
               return categories.map((cat) => {
                 const items = VHDL_EXAMPLES.filter((e) => e.category === cat);
+                const isCatOpen = Boolean(openCategories[cat]);
+                const startIdx = rackIdx;
+                rackIdx += items.length;
                 return (
                   <div key={cat}>
-                    <div className="example-cat">{cat}</div>
-                    {items.map((ex) => {
-                      rackIdx++;
-                      return (
+                    <button
+                      type="button"
+                      className="example-cat"
+                      aria-expanded={isCatOpen}
+                      onClick={() =>
+                        setOpenCategories((prev) => ({ ...prev, [cat]: !prev[cat] }))
+                      }
+                    >
+                      <span className="example-cat-left">
+                        {isCatOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                        <span>{cat}</span>
+                      </span>
+                      <span className="example-cat-count mono">{items.length}</span>
+                    </button>
+                    {isCatOpen &&
+                      items.map((ex, i) => (
                         <button
                           key={ex.id}
                           className={`example-item ${activeTab.activeExampleId === ex.id ? 'active' : ''}`}
                           onClick={() => handleSelectExample(ex.id)}
                         >
-                          <span className="example-idx">{String(rackIdx).padStart(2, '0')}</span>
+                          <span className="example-idx">{String(startIdx + i + 1).padStart(2, '0')}</span>
                           <div>
                             <div className="example-title">
                               <span>{ex.title}</span>
@@ -1361,8 +1502,7 @@ export function App() {
                             <div className="example-desc">{ex.description}</div>
                           </div>
                         </button>
-                      );
-                    })}
+                      ))}
                   </div>
                 );
               });
@@ -1430,6 +1570,15 @@ export function App() {
             </div>
             <button
               type="button"
+              className="tab-util-btn"
+              onClick={handleBeautify}
+              aria-label="Beautify VHDL code"
+              title="Beautify VHDL code (Shift+Alt+F)"
+            >
+              <AlignLeft size={12} /> Beautify
+            </button>
+            <button
+              type="button"
               className="tab-add-btn"
               onClick={handleNewTab}
               aria-label="New independent circuit tab"
@@ -1469,9 +1618,15 @@ export function App() {
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 Diagnostic Telemetry
-                <span className={`pill ${visibleErrorCount === 0 && !simError ? 'pill-ok' : 'pill-err'}`}>
-                  {visibleErrorCount + (simError ? 1 : 0)} err
-                </span>
+                {visibleErrorCount + (simError ? 1 : 0) > 0 ? (
+                  <span className="pill pill-err">
+                    {visibleErrorCount + (simError ? 1 : 0)} err
+                  </span>
+                ) : (
+                  <span className="mono" style={{ fontSize: 10, color: 'var(--ink-2)' }}>
+                    0 err
+                  </span>
+                )}
                 {visibleWarnCount > 0 && (
                   <span className="pill pill-warn">{visibleWarnCount} warn</span>
                 )}
@@ -1584,15 +1739,13 @@ export function App() {
         <section ref={rightPaneRef} className="right-pane">
           <div className="pane-header">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Cpu size={13} /> Logic Scope & Live Sim
+              <Cpu size={13} /> Schematic
             </span>
-            <span
-              className={`pill ${
-                activeTab.compileResult.success && !simError ? 'pill-ok' : 'pill-err'
-              }`}
-            >
-              {simError ? 'SIM ERR' : activeTab.compileResult.success ? 'LIVE' : 'ERR'}
-            </span>
+            {(simError || !activeTab.compileResult.success) && (
+              <span className="pill pill-err">
+                {simError ? 'SIM ERR' : 'ERR'}
+              </span>
+            )}
           </div>
 
           <HardwareLabBar
@@ -1718,18 +1871,12 @@ export function App() {
       {/* Machined Hardware Status Strip */}
       <footer className="status-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span
-              className={`led-pip ${
-                simError || !activeTab.compileResult.success ? 'err' : 'ok'
-              }`}
-            />
-            {simError
-              ? 'SIM ERR'
-              : activeTab.compileResult.success
-              ? 'READY'
-              : `${activeTab.compileResult.errorCount} ERR`}
-          </span>
+          {(simError || !activeTab.compileResult.success) && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--logic-x)' }}>
+              <span className="led-pip err" />
+              {simError ? 'SIM ERR' : `${activeTab.compileResult.errorCount} ERR`}
+            </span>
+          )}
           <span>CH:{activeTab.compileResult.design.topEntity || 'NONE'}</span>
           <span>
             {tabs.length} {tabs.length === 1 ? 'BUF' : 'BUFS'}

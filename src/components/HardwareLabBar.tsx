@@ -41,7 +41,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
           <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-0)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
             TB · {design.topEntity}
           </span>
-          <button className="btn btn-primary btn-xs" disabled={!simulator} onClick={() => onRunTestbench(100)}>
+          <button className="btn btn-xs" disabled={!simulator} onClick={() => onRunTestbench(100)}>
             <Play size={10} fill="currentColor" /> 100ns
           </button>
           <button className="btn btn-xs" disabled={!simulator} onClick={() => onRunTestbench(500)}>
@@ -53,9 +53,15 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {simulator && simulator.assertionCount > 0 && (
-            <span className={`pill ${simulator.assertionFailures === 0 ? 'pill-ok' : 'pill-err'}`}>
-              {passes}/{simulator.assertionCount} PASS
-            </span>
+            simulator.assertionFailures === 0 ? (
+              <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-1)', letterSpacing: '0.05em' }}>
+                {passes}/{simulator.assertionCount} PASS
+              </span>
+            ) : (
+              <span className="pill pill-err">
+                {passes}/{simulator.assertionCount} PASS
+              </span>
+            )
           )}
         </div>
       </div>
@@ -125,7 +131,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
               </button>
               {port.mode === 'inout' && (
                 <button
-                  className={`btn btn-xs ${isZ ? 'btn-primary' : ''}`}
+                  className={`btn btn-xs ${isZ ? 'active-toggle' : ''}`}
                   disabled={!simulator}
                   onClick={() => onSetInput(port.name, 'Z')}
                   title={`Release inout port ${port.name} to high-Z`}
@@ -144,7 +150,7 @@ export const HardwareLabBar: React.FC<HardwareLabBarProps> = ({
                     <Zap size={10} /> CLK
                   </button>
                   <button
-                    className={`btn btn-xs ${isPortAuto ? 'btn-primary' : ''}`}
+                    className={`btn btn-xs ${isPortAuto ? 'active-toggle' : ''}`}
                     disabled={!simulator}
                     onClick={() => onToggleAutoClock(port.name)}
                     title="Toggle auto-clock"
